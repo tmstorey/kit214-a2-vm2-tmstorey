@@ -1,0 +1,22 @@
+{
+  "name": "kit214-assignment-2-vm2",
+  "version": "1.0.0",
+  "description": "kit214-assignment-2-vm2",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UTAS-ICT-Lindsay/kit214-a2-vm2-tmstorey.git"
+  },
+  "author": "TM Storey",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/UTAS-ICT-Lindsay/kit214-a2-vm2-tmstorey/issues"
+  },
+  "homepage": "https://github.com/UTAS-ICT-Lindsay/kit214-a2-vm2-tmstorey#readme",
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}
