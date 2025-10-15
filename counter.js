@@ -3,6 +3,7 @@
 
 import express from 'express';
 import dbconn from './dbconn.js';
+import { randomId } from './util.js';
 import pluralize from 'pluralize';
 import { clampRgb, formatHex8 } from 'culori';
 import Rand, { PRNG } from 'rand-seed';
@@ -74,6 +75,63 @@ const room = (req, res) =>
   }
 };
 
+const postRoom = (req, res) => 
+{
+  let word = req.body["Append Text"];
+  if (!word) {
+    word = "Hello World!";
+  }
+  let id = randomId();
+  let query = 'INSERT INTO rooms (id, word, count) VALUES (?, ?, 0)';
+  con.query(query, [id, word], (err, result) => {
+    if (err) {
+      res.status(500).send({ "error": "Error creating room"});
+    } else {
+      res.status(201).send({ "id": id, gameId: "hello_world", players: [] });
+    }
+  });
+};
+
+const deleteRoom = (req, res) => 
+{
+  let query = "DELETE FROM rooms WHERE id = ?";
+  con.query(query, [req.params.id], (err, result) => {
+    if (err) {
+      res.status(500).send({ "error": "Error deleting room"});
+    } else {
+      res.status(200).send({ "message": "Room deleted" });
+    }
+  });
+};
+
+const postPlayer = (req, res) => 
+{
+  let name = req.body["name"];
+  if (!name) {
+    res.status(400).send({ "error": "Player name must be entered"});
+  }
+  let query = 'INSERT INTO players (room_id, player_name) VALUES (?, ?)';
+  con.query(query, [req.params.id, name], (err, result) => {
+    if (err) {
+      res.status(500).send({ "error": "Error adding player"});
+    } else {
+      res.status(201).send({ "id": id, gameId: "hello_world", players: [] });
+    }
+  });
+};
+
+const deletePlayer = (req, res) => 
+{
+  let query = "DELETE FROM players WHERE (room_id = ?) AND (player_name = ?)";
+  con.query(query, [req.params.id, req.params.playerName], (err, result) => {
+    if (err) {
+      res.status(500).send({ "error": "Error deleting player"});
+    } else {
+      res.status(200).send({ "message": "Player deleted" });
+    }
+  });
+};
+
 const state = (req, res) => 
 {
   con.query('SELECT * FROM rooms WHERE rooms.id = ?', [req.params.id], (err, rows) => {
@@ -91,7 +149,7 @@ const state = (req, res) =>
 
     const rand = new Rand(text, PRNG.xoshiro128ss);
 
-    let hue = Math.round(rand.next() * 12) * 30;
+    let hue = (Math.round(rand.next() * 16) + 2) * 20;
     let oklch = {
       mode: 'oklch',
       l: 0.9,
@@ -101,21 +159,31 @@ const state = (req, res) =>
     };
     let textColor = formatHex8(clampRgb(oklch));
 
+    let width = parseInt(req.query.width);
+    let height = parseInt(req.query.height);
+
+    if (width == 800 & height == 600) {
+      // probably due to a bug in lindsays' code
+      // use estimate instead
+      width = 1856;
+      height = 800;
+    }
+
     let response = [
       {
         type: "box",
         x: 0,
         y: 0,
-        width: parseInt(req.query.width),
-        height: parseInt(req.query.height),
+        width: width,
+        height: height,
         color: "#ffffff",
       },
       {
         type: "text",
         x: 0,
         y: 0,
-        width: parseInt(req.query.width),
-        height: parseInt(req.query.height),
+        width: width,
+        height: height,
         text: text,
         textAlign: "center",
         color: "#00000000",
@@ -149,7 +217,7 @@ const postInput = (req, res) =>
     let count = rows[0]["count"] + 1;
 
     con.query('UPDATE rooms SET count = ? WHERE rooms.id = ?', [count, req.params.id], (err, rows) => {
-      res.json({ "message": "Clicked button! :D" });
+      res.json({ /*"message": "Clicked button! :D"*/ });
     });
   });
 };
@@ -159,6 +227,10 @@ router.get('/', game);
 router.get('/settings', settings);
 router.get('/room', room);
 router.get('/room/:id', room);
+router.post('/room/', postRoom);
+router.delete('/room/:id', deleteRoom);
+router.post('/room/:id/player/', postPlayer);
+router.delete('/room/:id/player/:playerName', deletePlayer);
 router.get('/room/:id/state', state);
 router.get('/room/:id/tick', state);
 router.get('/room/:id/input', input);
