@@ -15,9 +15,9 @@ const game = (req, res) =>
   let game = {
     "id": "hello_world",
     "title": "Hello World",
-    "url": process.env.BASE_URL + "hello_world",
+    "url": process.env.BASE_URL + "counter",
     "tickRate": 1000,
-    "maxPlayers": 100
+    "maxPlayers": 1000
   };
   res.json(game);
 };
