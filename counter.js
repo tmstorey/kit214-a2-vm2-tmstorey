@@ -20,18 +20,10 @@ const game = (req, res) =>
 
 const room = (req, res) => 
 {
-  con.query('SELECT rooms.id, players.player_name FROM rooms LEFT JOIN players ON rooms.id = players.room_id', (err, rows) => 
+  let query = 'SELECT rooms.id, players.player_name FROM rooms LEFT JOIN players ON rooms.id = players.room_id';
+  
+  let handler = (err, rows) => 
   {
-    // Forward on any server-side MySQL errors verbatim 
-    // Useful for debugging MySQL syntax errors
-    // But bad for security
-    // TODO: remove
-    if (err) 
-    {
-      res.status(500).send(err);
-      return;
-    }
-
     let rooms = {};
     for (const row of rows) {
       let room_id = row["id"];
@@ -47,11 +39,19 @@ const room = (req, res) =>
       }
     }
     res.json(Object.values(rooms));
-  });
+  }
+
+  if (req.params.id) {
+    query += ' WHERE rooms.id = ?';
+    con.query(query, [req.params.id], handler);
+  } else {
+    con.query(query, handler);
+  }
 }
 
 const router = express.Router();
 router.get('/', game);
 router.get('/room', room);
+router.get('/room/:id', room);
 
 export default router;
