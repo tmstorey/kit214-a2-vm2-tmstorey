@@ -115,7 +115,7 @@ const postPlayer = (req, res) =>
     if (err) {
       res.status(500).send({ "error": "Error adding player"});
     } else {
-      res.status(201).send({ "id": id, gameId: "hello_world", players: [] });
+      res.status(201).send({ message: `Added player ${name}` });
     }
   });
 };
