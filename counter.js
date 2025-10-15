@@ -20,9 +20,10 @@ const game = (req, res) =>
 
 const room = (req, res) => 
 {
-  let query = 'SELECT rooms.id, players.player_name FROM rooms LEFT JOIN players ON rooms.id = players.room_id';
+  let query = 'SELECT rooms.id, players.player_name FROM rooms \
+  LEFT JOIN players ON rooms.id = players.room_id';
   
-  let handler = (err, rows) => 
+  let handler = (_err, rows) => 
   {
     let rooms = {};
     for (const row of rows) {
@@ -38,7 +39,17 @@ const room = (req, res) =>
         rooms[room_id] = room;
       }
     }
-    res.json(Object.values(rooms));
+
+    let values = Object.values(rooms);
+    if (req.params.id) {
+      if (values.length == 0) {
+        res.status(404).send({ "error": "Room Not Found" });
+      } else {
+        res.json(values[0]);
+      }
+    } else {
+      res.json(values);
+    }
   }
 
   if (req.params.id) {
