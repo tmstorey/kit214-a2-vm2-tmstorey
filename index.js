@@ -1,6 +1,9 @@
-const https = require('https');
-const fs = require('fs');
-const express = require('express');
+
+import * as https from 'https';
+import * as fs from 'fs';
+import express from 'express';
+
+import counterRouter from './counter.js';
 
 const PORT = 3389;
 
@@ -13,17 +16,17 @@ app.use((req, res, next) => {
   next();
 });
 
-
+app.use("/counter", counterRouter);
 
 try {
-    const options = {
-        key: fs.readFileSync('/etc/ssl/private/apache-selfsigned.key'),
-        cert: fs.readFileSync('/etc/ssl/certs/apache-selfsigned.crt')
-    };
-    https.createServer(options, app).listen(PORT, () => {
-        console.log('HTTPS server running on port 3389');
-    });
+  const options = {
+    key: fs.readFileSync('/etc/ssl/private/apache-selfsigned.key'),
+    cert: fs.readFileSync('/etc/ssl/certs/apache-selfsigned.crt')
+  };
+  https.createServer(options, app).listen(PORT, () => {
+    console.log('HTTPS server running on port 3389');
+  });
 }
 catch (e) {
-    console.error("Error starting HTTPS server:", e);
+  console.error("Error starting HTTPS server:", e);
 }
