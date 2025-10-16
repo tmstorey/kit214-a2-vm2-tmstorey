@@ -3,7 +3,7 @@
 
 import express from 'express';
 import dbconn from './dbconn.js';
-import { randomId } from './util.js';
+import { randomId, loadingState } from './util.js';
 import pluralize from 'pluralize';
 import { clampRgb, formatHex8 } from 'culori';
 import Rand, { PRNG } from 'rand-seed';
@@ -134,6 +134,16 @@ const deletePlayer = (req, res) =>
 
 const state = (req, res) => 
 {
+  let width = parseInt(req.query.width);
+  let height = parseInt(req.query.height);
+
+  if (width == 800 && height == 600) {
+    // probably due to a bug in lindsays' code
+    // show loading screen
+    res.json(loadingState());
+    return;
+  }
+
   con.query('SELECT * FROM rooms WHERE rooms.id = ?', [req.params.id], (err, rows) => {
     if (rows.length == 0){
       res.status(404).send({ "error": "Room Not Found" });
@@ -158,16 +168,6 @@ const state = (req, res) =>
       alpha: 1
     };
     let textColor = formatHex8(clampRgb(oklch));
-
-    let width = parseInt(req.query.width);
-    let height = parseInt(req.query.height);
-
-    if (width == 800 & height == 600) {
-      // probably due to a bug in lindsays' code
-      // use estimate instead
-      width = 1856;
-      height = 800;
-    }
 
     let response = [
       {
