@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import express from 'express';
 
 import counterRouter from './counter.js';
+import votingRouter from './voting.js';
 
 const PORT = 3389;
 
@@ -19,6 +20,7 @@ app.use((req, res, next) => {
 });
 
 app.use("/counter", counterRouter);
+app.use("/voting", votingRouter);
 
 try {
   const options = {

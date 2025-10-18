@@ -10,8 +10,7 @@ import Rand, { PRNG } from 'rand-seed';
 
 let con = dbconn("counter");
 
-const game = (req, res) => 
-{
+function game(req, res) {
   let game = {
     "id": "hello_world",
     "title": "Hello World",
@@ -22,8 +21,7 @@ const game = (req, res) =>
   res.json(game);
 };
 
-const settings = (req, res) => 
-{
+function settings(req, res) {
   let settings = [
     {
       "name": "Append Text",
@@ -33,8 +31,7 @@ const settings = (req, res) =>
   res.json(settings);
 };
 
-const room = (req, res) => 
-{
+function room(req, res) {
   let query = 'SELECT rooms.id, players.player_name FROM rooms \
   LEFT JOIN players ON rooms.id = players.room_id';
   
@@ -75,8 +72,7 @@ const room = (req, res) =>
   }
 };
 
-const postRoom = (req, res) => 
-{
+function postRoom(req, res) {
   let word = req.body["Append Text"];
   if (!word) {
     word = "Hello World!";
@@ -92,20 +88,19 @@ const postRoom = (req, res) =>
   });
 };
 
-const deleteRoom = (req, res) => 
-{
+function deleteRoom(req, res) {
   let query = "DELETE FROM rooms WHERE id = ?";
   con.query(query, [req.params.id], (err, result) => {
     if (err) {
       res.status(500).send({ "error": "Error deleting room"});
     } else {
+      con.query("DELETE FROM players WHERE room_id = ?", [req.params.id], () => {});
       res.status(200).send({ "message": "Room deleted" });
     }
   });
 };
 
-const postPlayer = (req, res) => 
-{
+function postPlayer(req, res) {
   let name = req.body["name"];
   if (!name) {
     res.status(400).send({ "error": "Player name must be entered"});
@@ -120,20 +115,18 @@ const postPlayer = (req, res) =>
   });
 };
 
-const deletePlayer = (req, res) => 
-{
+function deletePlayer(req, res) {
   let query = "DELETE FROM players WHERE (room_id = ?) AND (player_name = ?)";
   con.query(query, [req.params.id, req.params.playerName], (err, result) => {
     if (err) {
       res.status(500).send({ "error": "Error deleting player"});
     } else {
-      res.status(200).send({ "message": "Player deleted" });
+      res.status(200).send({ "message": "Player removed. Thanks for playing!" });
     }
   });
 };
 
-const state = (req, res) => 
-{
+function state(req, res) {
   let width = parseInt(req.query.width);
   let height = parseInt(req.query.height);
 
@@ -196,8 +189,7 @@ const state = (req, res) =>
   });
 };
 
-const input = (req, res) => 
-{
+function input(req, res) {
   let input = [
     {
       "text": "Click Me!",
@@ -207,8 +199,7 @@ const input = (req, res) =>
   res.json(input);
 };
 
-const postInput = (req, res) => 
-{
+function postInput(req, res) {
   con.query('SELECT * FROM rooms WHERE rooms.id = ?', [req.params.id], (err, rows) => {
     if (rows.length == 0){
       res.status(404).send({ "error": "Room Not Found" });
