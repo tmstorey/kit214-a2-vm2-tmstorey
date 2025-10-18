@@ -1,7 +1,7 @@
 
 import express from 'express';
 import dbconn from './dbconn.js';
-import { loadingState, parseBool, randomId, zip } from './util.js';
+import { loadingState, parseBool, randomColor, randomId, zip } from './util.js';
 
 let con = dbconn("voting");
 
@@ -158,7 +158,53 @@ function deletePlayer(req, res) {
 };
 
 
-function state(req, res) {
+async function getOptions(roomId) {
+  let query = 'SELECT rooms.id, \
+  options.id AS option_id, options.option_name, options.image_url \
+  FROM rooms LEFT JOIN options ON rooms.id = options.room_id \
+  WHERE rooms.id = ?';
+  /*
+  COUNT(votes.id) AS vote_total,
+  LEFT JOIN votes ON options.id = votes.option_id \
+  */
+  let promise = new Promise((resolve, reject) => {
+    con.query(query, [roomId], (err, rows) => {
+      if (err){
+        reject({code: 500, error: "Internal server error", source: err});
+      } else if (rows.length == 0){
+        reject({code: 404, error: "Player not found", source: null});
+      } else {
+        let options = {};
+        for (const row of rows) {
+          let icon = "";
+          if (row["image_url"]) {
+            icon = row["image_url"];
+          }
+          let text = row["option_name"];
+          options[row["option_id"]] = {"text": text, "iconUrl": icon };
+        }
+        resolve(options);
+      }
+    });
+  });
+  return await promise;
+}
+
+async function getVotes(optionId) {
+  let query = 'SELECT COUNT(id) AS vote_total FROM votes WHERE option_id = ?';
+  let promise = new Promise((resolve, reject) => {
+    con.query(query, [optionId], (err, rows) => {
+      if (err){
+        reject({code: 500, error: "Internal server error", source: err});
+      } else {
+        resolve(rows[0]["vote_total"]);
+      }
+    });
+  });
+  return await promise;
+}
+
+async function state(req, res) {
   let width = parseInt(req.query.width);
   let height = parseInt(req.query.height);
 
@@ -168,30 +214,77 @@ function state(req, res) {
     res.json(loadingState());
     return;
   }
-  
-  res.json(loadingState());
+
+  try {
+    let roomId = req.params.id;
+    let options = await getOptions(roomId);
+
+    let state = [];
+    let row = 20;
+
+    let maxVotes = 0;
+    for (const id of Object.keys(options)) {
+      options[id].votes = await getVotes(id);
+      maxVotes = Math.max(maxVotes, options[id].votes);
+    }
+
+    for (const option of Object.values(options)) {
+      let votes = (option.votes / maxVotes) * 500;
+      let icon = {
+        type: "circle",
+        x: 20,
+        y: row,
+        radius: 180,
+        image: option["iconUrl"]
+      };
+      let name = {
+        type: "text",
+        x: 125,
+        y: row,
+        width: 500,
+        height: 90,
+        text: option.text,
+        textAlign: "centerLeft",
+        color: "#00000000",
+        "textColor": "#000000",
+        fontSize: 24
+      };
+      let bar = {
+        type: "box",
+        x: 20,
+        y: row + 120,
+        width: 20 + votes,
+        height: 50,
+        color: randomColor(option.text),
+      };
+      let barText = {
+        type: "text",
+        x: 20,
+        y: row + 120,
+        text: "" + option.votes,
+        textAlign: "center",
+        textColor: "#000000",
+        width: 20 + votes,
+        height: 50,
+      };
+      state.push(icon);
+      state.push(name);
+      state.push(bar);
+      state.push(barText);
+      row += 200;
+    }
+
+    res.json(state);
+  } catch (error) {
+    console.log(error);
+    if (error["code"] && error["error"]) {
+      res.status(error["code"]).send({ "error": error["error"]});
+    } else {
+      res.status(500).send({ "error": "Internal server error" });
+    }
+  }
 }
 
-
-function input(req, res) {
-  let query = 'SELECT rooms.id, options.option_name, options.image_url FROM rooms \
-  LEFT JOIN options ON rooms.id = options.room_id WHERE rooms.id = ?';
-  con.query(query, [req.params.id], (err, rows) => {
-    if (rows.length == 0){
-      res.status(404).send({ "error": "Room Not Found" });
-      return;
-    }
-    let options = [];
-    for (const row of rows) {
-      let icon = "";
-      if (row["image_url"]) {
-        icon = row["image_url"];
-      }
-      options.push({"text": row["option_name"], "iconUrl": icon })
-    }
-    res.json(options);
-  });
-};
 
 async function getPlayerID(roomId, playerName) {
   let promise = new Promise((resolve, reject) => {
@@ -209,51 +302,95 @@ async function getPlayerID(roomId, playerName) {
   return await promise;
 }
 
-function postInput(req, res) {
-  let query = 'SELECT rooms.id, options.id AS option_id, options.option_name FROM rooms \
-  LEFT JOIN options ON rooms.id = options.room_id WHERE rooms.id = ?';
-  let roomId = req.params.id;
-  con.query(query, [roomId], async (err, rows) => {
-    if (rows.length == 0){
-      res.status(404).send({ "error": "Room Not Found" });
-      return;
-    }
-
-    let input = req.body["input"];
-    let optionId = null;
-    for (const row of rows) {
-      if (input == row["option_name"]) {
-        optionId = row["option_id"];
-      }
-    }
-    if (optionId == null) {
-      res.status(400).send({ "error": "Invalid input" });
-      return;
-    }
-
-    let playerId = null;
-    try {
-      playerId = await getPlayerID(roomId, req.body["name"]);
-    } catch (error) {
-      if (error["code"] && error["error"]) {
-        res.status(error["code"]).send({ "error": error["error"]});
-      } else {
-        res.status(500).send({ "error": "Internal server error" });
-      }
-      return;
-    }
-
-    let query = 'INSERT INTO votes (player_id, option_id, room_id) VALUES (?, ?, ?)';
-
-    con.query(query, [playerId, optionId, roomId], (err, rows) => {
+async function hasVoted(playerId, roomId) {
+  let promise = new Promise((resolve, reject) => {
+    let query = 'SELECT option_id FROM votes WHERE player_id = ? AND room_id = ?';
+    con.query(query, [playerId, roomId], (err, rows) => {
       if (err){
-        res.status(500).send({ "error": "Internal server error" });
+        reject({code: 500, error: "Internal server error", source: err});
+      } else if (rows.length == 0){
+        resolve(null);
       } else {
-        res.json({"message": "Thanks for voting!"});
+        resolve(rows[0]["option_id"]);
       }
     });
   });
-};
+  return await promise;
+}
+
+async function input(req, res) {
+  try {
+    let roomId = req.params.id;
+    let options = await getOptions(roomId);
+    let playerId = await getPlayerID(roomId, req.query["name"]);
+    let vote = await hasVoted(playerId, roomId);
+    if (vote) {
+      for (const id of Object.keys(options)) {
+        options[id]["disabled"] = true;
+      }
+      options[vote]["disabled"] = false;
+    }
+    let values = Object.values(options);
+    res.json(values);
+  } catch (error) {
+    if (error["code"] && error["error"]) {
+      res.status(error["code"]).send({ "error": error["error"]});
+    } else {
+      res.status(500).send({ "error": "Internal server error" });
+    }
+  }
+}
+
+async function postInput(req, res) {
+  try {
+    let roomId = req.params.id;
+    let playerId = await getPlayerID(roomId, req.body["name"]);
+    let vote = await hasVoted(playerId, roomId);
+
+    if (vote) {
+      let query = "DELETE FROM votes WHERE (room_id = ?) AND (player_id = ?)";
+
+      con.query(query, [roomId, playerId], (err, rows) => {
+        if (err){
+          res.status(500).send({ "error": "Internal server error" });
+        } else {
+          res.json({"message": "Vote removed."});
+        }
+      });
+    } else {
+      let options = await getOptions(roomId);
+
+      let input = req.body["input"];
+      let optionId = null;
+      for (const id of Object.keys(options)) {
+        if (input == options[id]["text"]) {
+          optionId = id;
+        }
+      }
+      if (optionId == null) {
+        res.status(400).send({ "error": "Invalid input" });
+        return;
+      }
+
+      let query = 'INSERT INTO votes (player_id, option_id, room_id) VALUES (?, ?, ?)';
+
+      con.query(query, [playerId, optionId, roomId], (err, rows) => {
+        if (err){
+          res.status(500).send({ "error": "Internal server error" });
+        } else {
+          res.json({"message": "Thanks for voting!"});
+        }
+      });
+    }
+  } catch (error) {
+    if (error["code"] && error["error"]) {
+      res.status(error["code"]).send({ "error": error["error"]});
+    } else {
+      res.status(500).send({ "error": "Internal server error" });
+    }
+    return;
+  }
+}
 
 
 const router = express.Router();

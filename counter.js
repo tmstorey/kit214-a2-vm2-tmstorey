@@ -3,7 +3,7 @@
 
 import express from 'express';
 import dbconn from './dbconn.js';
-import { randomId, loadingState } from './util.js';
+import { randomColor, randomId, loadingState } from './util.js';
 import pluralize from 'pluralize';
 import { clampRgb, formatHex8 } from 'culori';
 import Rand, { PRNG } from 'rand-seed';
@@ -150,27 +150,17 @@ function state(req, res) {
     let punctuation = word.substring(punctuation_index);
     let text = pluralize(word_only, count, true) + punctuation;
 
-    const rand = new Rand(text, PRNG.xoshiro128ss);
-
-    let hue = (Math.round(rand.next() * 16) + 2) * 20;
-    let oklch = {
-      mode: 'oklch',
-      l: 0.9,
-      c: 0.4,
-      h: hue,
-      alpha: 1
-    };
-    let textColor = formatHex8(clampRgb(oklch));
+    let textColor = randomColor(text);
 
     let response = [
-      {
+      /*{
         type: "box",
         x: 0,
         y: 0,
         width: width,
         height: height,
-        color: "#ffffff",
-      },
+        color: "#ffffff00",
+      },*/
       {
         type: "text",
         x: 0,
