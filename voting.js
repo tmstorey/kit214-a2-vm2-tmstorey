@@ -2,6 +2,7 @@
 import express from 'express';
 import dbconn from './dbconn.js';
 import { loadingState, parseBool, randomColor, randomId, zip } from './util.js';
+import scrapeOptions from './scraping.js';
 
 let con = dbconn("voting");
 
@@ -77,11 +78,11 @@ function room(req, res) {
   }
 };
 
-function parseOptions(optionString, imageString, roomId, scrape) {
+async function parseOptions(optionString, imageString, roomId, scrape) {
   let options = optionString.split(",");
   if (options.length == 0 && !scrape) {
     return [];
-  } else if (options.length > 0) {
+  } else if (options.length > 0 && !scrape) {
     let images = imageString.split(",");
     if (images.length < options.length) {
       images.fill(null, images.length, options.length);
@@ -89,15 +90,14 @@ function parseOptions(optionString, imageString, roomId, scrape) {
     let ids = new Array(options.length).fill(roomId);
     return zip([ids, options, images]).toArray();
   } else {
-    return [];
-    //return scrapeOptions(roomId);
+    return await scrapeOptions(roomId);
   }
 }
 
-function postRoom(req, res) {
+async function postRoom(req, res) {
   let id = randomId();
   let scrape = parseBool(req.body["OrUseScrape"]);
-  let options = parseOptions(req.body["VotingOptions"], req.body["Images"], id, scrape);
+  let options = await parseOptions(req.body["VotingOptions"], req.body["Images"], id, scrape);
   let query = 'INSERT INTO options (room_id, option_name, image_url) VALUES ?';
   con.query(query, [options], (err, result) => {
     if (err) {
@@ -163,10 +163,6 @@ async function getOptions(roomId) {
   options.id AS option_id, options.option_name, options.image_url \
   FROM rooms LEFT JOIN options ON rooms.id = options.room_id \
   WHERE rooms.id = ?';
-  /*
-  COUNT(votes.id) AS vote_total,
-  LEFT JOIN votes ON options.id = votes.option_id \
-  */
   let promise = new Promise((resolve, reject) => {
     con.query(query, [roomId], (err, rows) => {
       if (err){
@@ -230,6 +226,7 @@ async function state(req, res) {
 
     for (const option of Object.values(options)) {
       let votes = (option.votes / maxVotes) * 500;
+      let textOffset = option["iconUrl"] ? 125 : 20;
       let icon = {
         type: "circle",
         x: 20,
@@ -239,14 +236,12 @@ async function state(req, res) {
       };
       let name = {
         type: "text",
-        x: 125,
+        x: textOffset,
         y: row,
         width: 500,
         height: 90,
         text: option.text,
         textAlign: "centerLeft",
-        color: "#00000000",
-        "textColor": "#000000",
         fontSize: 24
       };
       let bar = {
