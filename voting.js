@@ -218,10 +218,11 @@ async function state(req, res) {
     let state = [];
     let row = 20;
 
-    let maxVotes = 0;
+    let maxVotes = 1;
     for (const id of Object.keys(options)) {
-      options[id].votes = await getVotes(id);
-      maxVotes = Math.max(maxVotes, options[id].votes);
+      let votes = await getVotes(id);
+      options[id].votes = votes;
+      maxVotes = Math.max(maxVotes, votes);
     }
 
     for (const option of Object.values(options)) {
