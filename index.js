@@ -5,6 +5,7 @@ import express from 'express';
 
 import counterRouter from './counter.js';
 import votingRouter from './voting.js';
+import mineblockRouter from './mineblock.js';
 
 const PORT = 3389;
 
@@ -19,8 +20,11 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use('/static', express.static('static'));
+
 app.use("/counter", counterRouter);
 app.use("/voting", votingRouter);
+app.use("/mineblock", mineblockRouter);
 
 try {
   const options = {
