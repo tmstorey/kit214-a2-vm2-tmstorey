@@ -2,6 +2,7 @@
 import express from 'express';
 import dbconn from './dbconn.js';
 import { randomId } from './util.js';
+import { minestate } from './minestate.js';
 import { toScreenCoordinates } from "./minecore/build/release.js";
 
 let con = dbconn("mineblock");
@@ -28,8 +29,13 @@ function room(req, res) {
   let query = 'SELECT rooms.id, players.player_name, players.active FROM rooms \
   LEFT JOIN players ON rooms.id = players.room_id';
   
-  let handler = (_err, rows) => 
+  let handler = (err, rows) => 
   {
+    if (err) {
+      console.log(err);
+      res.status(500).send({ "error": "Internal server error"});
+      return;
+    }
     let rooms = {};
     for (const row of rows) {
       let room_id = row["id"];
@@ -148,24 +154,10 @@ function deletePlayer(req, res) {
 
 
 async function state(req, res) {
-  //let roomId = req.params.id;
+  let roomId = req.params.id;
   let screen_width = parseInt(req.query.width);
   let screen_height = parseInt(req.query.height);
-  const BLOCK_WIDTH = 120;
-  const BLOCK_HEIGHT = 156;
-  let half_width = (screen_width - BLOCK_WIDTH) / 2;
-  let half_height = (screen_height - BLOCK_HEIGHT) / 2;
-  let centre = toScreenCoordinates(0, 0, 0, half_width, half_height);
-  let state = [
-    {
-      type: "box",
-      x: centre.x,
-      y: centre.y,
-      width: BLOCK_WIDTH,
-      height: BLOCK_HEIGHT,
-      image: `${process.env.BASE_URL}static/stone.png`,
-    }
-  ];
+  let state = minestate(con, roomId, screen_width, screen_height);
   res.json(state);
 };
 
