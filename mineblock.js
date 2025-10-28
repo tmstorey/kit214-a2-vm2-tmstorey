@@ -169,6 +169,20 @@ async function state(req, res) {
   res.json(state);
 };
 
+function input(req, res) {
+  let input = [
+    {
+      "text": "test input",
+      "iconUrl": ""
+    }
+  ];
+  res.json(input);
+};
+
+function postInput(req, res) {
+  res.status(501).send({ "error": "not implemented" });
+};
+
 
 const router = express.Router();
 router.get('/', game);
@@ -181,9 +195,7 @@ router.post('/room/:id/player/', postPlayer);
 router.delete('/room/:id/player/:playerName', deletePlayer);
 router.get('/room/:id/state', state);
 router.get('/room/:id/tick', state);
-/*
 router.get('/room/:id/input', input);
 router.post('/room/:id/input', postInput);
-*/
 
 export default router;
