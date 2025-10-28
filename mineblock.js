@@ -25,8 +25,8 @@ function settings(req, res) {
 
 
 function room(req, res) {
-  let query = 'SELECT rooms.id, players.player_name FROM rooms \
-  LEFT JOIN players ON rooms.id = players.room_id WHERE players.active = 1';
+  let query = 'SELECT rooms.id, players.player_name, players.active FROM rooms \
+  LEFT JOIN players ON rooms.id = players.room_id';
   
   let handler = (_err, rows) => 
   {
@@ -34,11 +34,12 @@ function room(req, res) {
     for (const row of rows) {
       let room_id = row["id"];
       let player_name = row["player_name"];
-      if (rooms[room_id]) {
+      let active = row["active"];
+      if (rooms[room_id] && active) {
         rooms[room_id]["players"].push(player_name);
       } else {
         let room = { id: room_id, gameId: "mineblock", players: [] };
-        if (player_name) {
+        if (player_name && active) {
           room["players"].push(player_name);
         }
         rooms[room_id] = room;
@@ -91,6 +92,61 @@ function deleteRoom(req, res) {
   });
 };
 
+
+function postPlayer(req, res) {
+  let roomId = req.params.id;
+  let name = req.body["name"];
+  if (!name) {
+    res.status(400).send({ "error": "Player name must be entered"});
+  }
+  let query = 'SELECT player_name, active FROM players WHERE room_id = ?';
+  con.query(query, [roomId], (err, rows) => {
+    if (err) {
+      res.status(500).send({ "error": "Error adding player"});
+    } else {
+      let playerCount = 0;
+      let existingPlayer = false;
+      for (const row of rows) {
+        if (row["active"]) playerCount += 1;
+        if (row["player_name"] == name) existingPlayer = true;
+      }
+      if (playerCount >= 2) {
+        res.status(409).send({ "error": "Maximum two active players"});
+      } else if (existingPlayer) {
+        let query = 'UPDATE players SET active = 1 WHERE (room_id = ?) AND (player_name = ?)';
+        con.query(query, [roomId, name], (err, result) => {
+          if (err) {
+            res.status(500).send({ "error": "Error adding player"});
+          } else {
+            res.status(201).send({ message: `Added player ${name}` });
+          }
+        });
+      } else {
+        let query = 'INSERT INTO players (room_id, player_name, active, inventory) VALUES (?, ?, ?, ?)';
+        con.query(query, [roomId, name, 1, "{}"], (err, result) => {
+          if (err) {
+            res.status(500).send({ "error": "Error adding player"});
+          } else {
+            res.status(201).send({ message: `Added player ${name}` });
+          }
+        });
+      }
+    }
+  });
+};
+
+function deletePlayer(req, res) {
+  let query = "UPDATE players SET active = 0 WHERE (room_id = ?) AND (player_name = ?)";
+  con.query(query, [req.params.id, req.params.playerName], (err, result) => {
+    if (err) {
+      res.status(500).send({ "error": "Error leaving"});
+    } else {
+      res.status(200).send({ "message": "Thanks for playing!" });
+    }
+  });
+};
+
+
 async function state(req, res) {
   //let roomId = req.params.id;
   let screen_width = parseInt(req.query.width);
@@ -114,7 +170,6 @@ async function state(req, res) {
 };
 
 
-
 const router = express.Router();
 router.get('/', game);
 router.get('/settings', settings);
@@ -122,10 +177,8 @@ router.get('/room', room);
 router.get('/room/:id', room);
 router.post('/room/', postRoom);
 router.delete('/room/:id', deleteRoom);
-/*
 router.post('/room/:id/player/', postPlayer);
 router.delete('/room/:id/player/:playerName', deletePlayer);
-*/
 router.get('/room/:id/state', state);
 router.get('/room/:id/tick', state);
 /*
