@@ -2,6 +2,7 @@
 import * as https from 'https';
 import * as fs from 'fs';
 import express from 'express';
+import compression from 'compression';
 
 import counterRouter from './counter.js';
 import votingRouter from './voting.js';
@@ -11,7 +12,8 @@ const PORT = 3389;
 
 const app = express();
 
-app.use(express.json())
+app.use(express.json());
+app.use(compression());
 
 app.use((req, res, next) => {
   res.header("Access-Control-Allow-Origin", "*");

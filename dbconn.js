@@ -11,7 +11,7 @@ const conn = (database) => {
   });
   connection.connect(function(err) {
     if (err) throw err;
-    console.log("MySQL connected");
+    //console.log("MySQL connected");
   });
   return connection;
 }
