@@ -104,14 +104,14 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
 
   // Populate bitmaps
   for (let a: i32 = 0; a < LENGTH; a++) {
-    let aBase = (a << 4) + a;
+    let aOffset = (a << 4) + a; // multiply by 17
     for (let b: i32 = 0; b < LENGTH; b++) {
-      let bBase = (b << 4) + b ;
-      let cIndex = aBase + b + (SQUARE_LENGTH * 2);  // calculate early
+      let bOffset = (b << 4) + b ;
+      let cIndex = aOffset + b + (SQUARE_LENGTH * 2);  // calculate early
       for (let c: i32 = 0; c < LENGTH; c++) {
         let chunkIndex = ((a % 16) * 256) + ((b % 16) * 16) + (c % 16);
-        let aIndex = bBase + c;
-        let bIndex = aBase + c + SQUARE_LENGTH;
+        let aIndex = bOffset + c;
+        let bIndex = aOffset + c + SQUARE_LENGTH;
         let block: u8;
         if (a == 16) {
           block = 0;
@@ -138,10 +138,12 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
   }
 
   // Cull bitmaps
-  for (let i: i32 = 0; i < 16; i++) {
-    for (let j: i32 = 0; j < 16; j++) {
-      for (let dir: i32 = 0; dir < 3; dir++) {
-        let index = (dir * SQUARE_LENGTH) + (i << 4) + i + j;
+  for (let dir: i32 = 0; dir < 3; dir++) {
+    let offset = (dir * SQUARE_LENGTH);
+    for (let i: i32 = 0; i < 16; i++) {
+      let iOffset = (i << 4) + i;
+      for (let j: i32 = 0; j < 16; j++) {
+        let index = offset + iOffset + j;
         let air = ~(solid[index] | translucent[index]);
         solid[index] = solid[index] & ~(solid[index] >> 1);
         translucent[index] = translucent[index] & (air >> 1);
@@ -152,13 +154,13 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
   // Cull chunk
   let index = 0;
   for (let a: i32 = 0; a < 16; a++) {
-    let aBase = (a << 4) + a;
+    let aOffset = (a << 4) + a;
     for (let b: i32 = 0; b < 16; b++) {
-      let bBase = (b << 4) + b ;
-      let cIndex = aBase + b + (SQUARE_LENGTH * 2);  // calculate early
+      let bOffset = (b << 4) + b ;
+      let cIndex = aOffset + b + (SQUARE_LENGTH * 2);  // calculate early
       for (let c: i32 = 0; c < 16; c++) {
-        let aIndex = bBase + c;
-        let bIndex = aBase + c + SQUARE_LENGTH;
+        let aIndex = bOffset + c;
+        let bIndex = aOffset + c + SQUARE_LENGTH;
         let aS = (solid[aIndex] >> a) & 1;
         let bS = (solid[bIndex] >> b) & 1;
         let cS = (solid[cIndex] >> c) & 1;
