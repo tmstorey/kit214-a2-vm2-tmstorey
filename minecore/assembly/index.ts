@@ -103,13 +103,15 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
   let translucent: Uint32Array = new Uint32Array(ARRAY_LENGTH).fill(0);
 
   // Populate bitmaps
-  for (let a: i32 = 0; a < 17; a++) {
-    for (let b: i32 = 0; b < 17; b++) {
-      for (let c: i32 = 0; c < 17; c++) {
+  for (let a: i32 = 0; a < LENGTH; a++) {
+    let aBase = (a << 4) + a;
+    for (let b: i32 = 0; b < LENGTH; b++) {
+      let bBase = (b << 4) + b ;
+      let cIndex = aBase + b + (SQUARE_LENGTH * 2);  // calculate early
+      for (let c: i32 = 0; c < LENGTH; c++) {
         let chunkIndex = ((a % 16) * 256) + ((b % 16) * 16) + (c % 16);
-        let aIndex = (b * 17) + c;
-        let bIndex = (a * 17) + c + SQUARE_LENGTH;
-        let cIndex = (a * 17) + b + (SQUARE_LENGTH * 2);
+        let aIndex = bBase + c;
+        let bIndex = aBase + c + SQUARE_LENGTH;
         let block: u8;
         if (a == 16) {
           block = 0;
@@ -139,7 +141,7 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
   for (let i: i32 = 0; i < 16; i++) {
     for (let j: i32 = 0; j < 16; j++) {
       for (let dir: i32 = 0; dir < 3; dir++) {
-        let index = (dir * SQUARE_LENGTH) + (i * 17) + j;
+        let index = (dir * SQUARE_LENGTH) + (i << 4) + i + j;
         let air = ~(solid[index] | translucent[index]);
         solid[index] = solid[index] & ~(solid[index] >> 1);
         translucent[index] = translucent[index] & (air >> 1);
@@ -148,13 +150,15 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
   }
 
   // Cull chunk
+  let index = 0;
   for (let a: i32 = 0; a < 16; a++) {
+    let aBase = (a << 4) + a;
     for (let b: i32 = 0; b < 16; b++) {
+      let bBase = (b << 4) + b ;
+      let cIndex = aBase + b + (SQUARE_LENGTH * 2);  // calculate early
       for (let c: i32 = 0; c < 16; c++) {
-        let index = (a * 256) + (b * 16) + c;
-        let aIndex = (b * 17) + c;
-        let bIndex = (a * 17) + c + SQUARE_LENGTH;
-        let cIndex = (a * 17) + b + (SQUARE_LENGTH * 2);
+        let aIndex = bBase + c;
+        let bIndex = aBase + c + SQUARE_LENGTH;
         let aS = (solid[aIndex] >> a) & 1;
         let bS = (solid[bIndex] >> b) & 1;
         let cS = (solid[cIndex] >> c) & 1;
@@ -169,6 +173,7 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
         } else if (isTranslucent && chunk[index] == 14) { // set water variant
           chunk[index] = chunk[index] | (aT << 7) | (bT << 6) | (cT << 5);
         }
+        index += 1;
       }
     }
   }
