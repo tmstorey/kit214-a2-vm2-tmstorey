@@ -1,5 +1,5 @@
 
-import { toScreenCoordinates, renderChunk } from "./minecore/build/release.js";
+import { toRenderCoordinates, renderChunk } from "./minecore/build/release.js";
 
 const AIR = 0;
 const STONE = 1;
@@ -42,12 +42,15 @@ const IMAGES = [
   null
 ];
 
+let DIRECTION = 0;
+
 function minestate(con, roomId, screen_width, screen_height) {
   let chunk = new Uint16Array([0x0001, 0x1006, 0x1800]);
   let half_width = Math.round((screen_width - BLOCK_WIDTH) / 2);
   let half_height = Math.round((screen_height - BLOCK_HEIGHT) / 2);
-  let centre = toScreenCoordinates(0, -8, -8, half_width, half_height);
-  let blocks = renderChunk(chunk, centre.x, centre.y);
+  let centre = toRenderCoordinates(0, -8, -8, half_width, half_height);
+  let blocks = renderChunk(chunk, centre.x, centre.y, DIRECTION);
+  //DIRECTION = (DIRECTION + 1) % 4;
   let state = [];
   for (const block of blocks) {
     let box = {

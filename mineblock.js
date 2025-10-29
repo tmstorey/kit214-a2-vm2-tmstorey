@@ -3,7 +3,6 @@ import express from 'express';
 import dbconn from './dbconn.js';
 import { randomId } from './util.js';
 import { minestate } from './minestate.js';
-import { toScreenCoordinates } from "./minecore/build/release.js";
 
 let con = dbconn("mineblock");
 

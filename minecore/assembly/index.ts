@@ -1,16 +1,22 @@
 
-class ScreenCoordinate {
+const XPOS_YPOS = 0;
+const YPOS_XNEG = 1;
+const XNEG_YNEG = 2;
+const YNEG_XPOS = 3;
+
+class RenderCoordinates {
   x: i32 = 0;
   y: i32 = 0;
 }
 
-class Block {
+class RenderBlock {
   x: i32 = 0;
   y: i32 = 0;
   block: u8 = 0;
+  variant: u8 = 0;
 }
 
-export function toScreenCoordinates(a: i32, b: i32, c: i32, baseX: i32, baseY: i32): ScreenCoordinate {
+export function toRenderCoordinates(a: i32, b: i32, c: i32, baseX: i32, baseY: i32): RenderCoordinates {
   /*
   Trimetric projection function
   Uses ABC coordinate system to avoid unneccessary confusion
@@ -25,9 +31,9 @@ export function toScreenCoordinates(a: i32, b: i32, c: i32, baseX: i32, baseY: i
   x =   0a + 72b - 48c
   y = -72a - 36b - 48c
   */
-  let coordinates = new ScreenCoordinate;
-  coordinates.x = baseX + (72 * b) - (48 * c);
-  coordinates.y = baseY - (72 * a) - (36 * b) - (48 * c);
+  let coordinates = new RenderCoordinates;
+  coordinates.x = baseX - (72 * b) + (48 * c);
+  coordinates.y = baseY - (72 * a) + (36 * b) + (48 * c);
   return coordinates;
 
 }
@@ -64,18 +70,128 @@ function decodeChunk(chunk: Uint16Array): Uint8Array {
   return decoded;
 }
 
-export function renderChunk(chunk: Uint16Array, baseX: i32, baseY: i32): Array<Block> {
-  let blocks = decodeChunk(chunk);
-  let rendered: Array<Block> = new Array<Block>(0);
+function directionalise(chunk: Uint8Array, direction: u8): Uint8Array {
+  if(direction == XPOS_YPOS) return chunk;
+
+  let directional: Uint8Array = new Uint8Array(4096);
+  for (let z: i32 = 0; z < 16; z++) {
+    for (let x: i32 = 0; x < 16; x++) {
+      for (let y: i32 = 0; y < 16; y++) {
+        let index = (z * 256) + (x * 16) + y;
+        let newIndex: i32;
+        if(direction == YPOS_XNEG) {
+          newIndex = (z * 256) + (y * 16) + (15 - x);
+        } else if(direction == XNEG_YNEG) {
+          newIndex = (z * 256) + ((15 - x) * 16) + (15 - y);
+        } else  if(direction == YNEG_XPOS) {
+          newIndex = (z * 256) + ((15 - y) * 16) + x;
+        } else { // go with XPOS_YPOS
+          newIndex = index;
+        }
+        directional[newIndex] = chunk[index];
+      }
+    }
+  }
+  return directional;
+}
+
+function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): Uint8Array {
+  const LENGTH = 17;
+  const SQUARE_LENGTH = LENGTH * LENGTH;
+  const ARRAY_LENGTH = SQUARE_LENGTH * 3;
+  let solid: Uint32Array = new Uint32Array(ARRAY_LENGTH).fill(0);
+  let translucent: Uint32Array = new Uint32Array(ARRAY_LENGTH).fill(0);
+
+  // Populate bitmaps
+  for (let a: i32 = 0; a < 17; a++) {
+    for (let b: i32 = 0; b < 17; b++) {
+      for (let c: i32 = 0; c < 17; c++) {
+        let chunkIndex = ((a % 16) * 256) + ((b % 16) * 16) + (c % 16);
+        let aIndex = (b * 17) + c;
+        let bIndex = (a * 17) + c + SQUARE_LENGTH;
+        let cIndex = (a * 17) + b + (SQUARE_LENGTH * 2);
+        let block: u8;
+        if (a == 16) {
+          block = 0;
+        } else if (b == 16 && c == 16) {
+          block = 0;
+        } else if (b == 16) {
+          block = bChunk[chunkIndex];
+        } else if (c == 16) {
+          block = cChunk[chunkIndex];
+        } else {
+          block = chunk[chunkIndex];
+        }
+        if (block > 12) { // translucent blocks
+          translucent[aIndex] |= 1 << a;
+          translucent[bIndex] |= 1 << b;
+          translucent[cIndex] |= 1 << c;
+        } else if (block != 0) { // solid blocks
+          solid[aIndex] |= 1 << a;
+          solid[bIndex] |= 1 << b;
+          solid[cIndex] |= 1 << c;
+        }
+      }
+    }
+  }
+
+  // Cull bitmaps
+  for (let i: i32 = 0; i < 16; i++) {
+    for (let j: i32 = 0; j < 16; j++) {
+      for (let dir: i32 = 0; dir < 3; dir++) {
+        let index = (dir * SQUARE_LENGTH) + (i * 17) + j;
+        let air = ~(solid[index] | translucent[index]);
+        solid[index] = solid[index] & ~(solid[index] >> 1);
+        translucent[index] = translucent[index] & (air >> 1);
+      }
+    }
+  }
+
+  // Cull chunk
   for (let a: i32 = 0; a < 16; a++) {
-    for (let b: i32 = 15; b >= 0; b--) {
-      for (let c: i32 = 15; c >= 0; c--) {
+    for (let b: i32 = 0; b < 16; b++) {
+      for (let c: i32 = 0; c < 16; c++) {
+        let index = (a * 256) + (b * 16) + c;
+        let aIndex = (b * 17) + c;
+        let bIndex = (a * 17) + c + SQUARE_LENGTH;
+        let cIndex = (a * 17) + b + (SQUARE_LENGTH * 2);
+        let aS = (solid[aIndex] >> a) & 1;
+        let bS = (solid[bIndex] >> b) & 1;
+        let cS = (solid[cIndex] >> c) & 1;
+        let isSolid = aS | bS | cS;
+        let aT = (translucent[aIndex] >> a) & 1;
+        let bT = (translucent[bIndex] >> b) & 1;
+        let cT = (translucent[cIndex] >> c) & 1;
+        let isTranslucent = aT | bT | cT;
+        let rendered = isSolid | isTranslucent;
+        if (!rendered) {
+          chunk[index] = 0;
+        } else if (isTranslucent && chunk[index] == 14) { // set water variant
+          chunk[index] = chunk[index] | (aT << 7) | (bT << 6) | (cT << 5);
+        }
+      }
+    }
+  }
+  return chunk;
+}
+
+export function renderChunk(chunk: Uint16Array, baseX: i32, baseY: i32, direction: u8): Array<RenderBlock> {
+  let blocks = directionalise(decodeChunk(chunk), direction);
+  let emptyArray = new Uint16Array(1).fill(0);
+  let emptyChunk = decodeChunk(emptyArray);
+  blocks = visibility(blocks, emptyChunk, emptyChunk);
+  let rendered: Array<RenderBlock> = new Array<RenderBlock>(0);
+  for (let a: i32 = 0; a < 16; a++) {
+    for (let b: i32 = 0; b < 16; b++) {
+      for (let c: i32 = 0; c < 16; c++) {
         let index = ((a * 256) + (b * 16) + c);
-        let coordinates = toScreenCoordinates(a, b, c, baseX, baseY);
-        let block = new Block();
+        if (!blocks[index]) continue;
+        let coordinates = toRenderCoordinates(a, b, c, baseX, baseY);
+        let block = new RenderBlock();
         block.x = coordinates.x;
         block.y = coordinates.y;
-        block.block = blocks[index];
+        block.block = blocks[index] & 0xf;
+        block.variant = blocks[index] >> 4;
         rendered.push(block);
       }
     }
