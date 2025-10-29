@@ -1,4 +1,21 @@
 
+const AIR = 0;
+const STONE = 1;
+const COBBLESTONE = 2;
+const IRON = 3;
+const DIAMOND = 4;
+const DIRT = 5;
+const GRASS = 6;
+const WOOD = 7;
+const LEAVES = 8;
+const TABLE = 9;
+const CHEST = 10;
+const OBSIDIAN = 11;
+const LAVA = 12;
+const LAVA_FLOWING = 13;
+const WATER = 14;
+const WATER_FLOWING = 15;
+
 const XPOS_YPOS = 0;
 const YPOS_XNEG = 1;
 const XNEG_YNEG = 2;
@@ -21,10 +38,12 @@ export function toRenderCoordinates(a: i32, b: i32, c: i32, baseX: i32, baseY: i
   Trimetric projection function
   Uses ABC coordinate system to avoid unneccessary confusion
   A is Altitude, B is Breadth, C is Couldn't think of a C word
-  c  a       b
-   \ |   _.-'
-    \|.-'
-     '
+     a
+     |
+     |
+    / `-.
+   /      `-.
+  c           `b
   a lines of blocks are 72 pixels in height
   b lines are 72 pixels in witdh and 36 in height
   c lines are 48 in both width and height  
@@ -74,10 +93,11 @@ function directionalise(chunk: Uint8Array, direction: u8): Uint8Array {
   if(direction == XPOS_YPOS) return chunk;
 
   let directional: Uint8Array = new Uint8Array(4096);
+  let index = 0;
   for (let z: i32 = 0; z < 16; z++) {
     for (let x: i32 = 0; x < 16; x++) {
       for (let y: i32 = 0; y < 16; y++) {
-        let index = (z * 256) + (x * 16) + y;
+        //let index = (z * 256) + (x * 16) + y;
         let newIndex: i32;
         if(direction == YPOS_XNEG) {
           newIndex = (z * 256) + (y * 16) + (15 - x);
@@ -89,6 +109,7 @@ function directionalise(chunk: Uint8Array, direction: u8): Uint8Array {
           newIndex = index;
         }
         directional[newIndex] = chunk[index];
+        index += 1;
       }
     }
   }
@@ -170,9 +191,9 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
         let cT = (translucent[cIndex] >> c) & 1;
         let isTranslucent = aT | bT | cT;
         let rendered = isSolid | isTranslucent;
-        if (!rendered) {
+        if (!rendered) {  // block is air or hidden on all sides
           chunk[index] = 0;
-        } else if (isTranslucent && chunk[index] == 14) { // set water variant
+        } else if (isTranslucent && chunk[index] == WATER) { // set water variant
           chunk[index] = chunk[index] | (aT << 7) | (bT << 6) | (cT << 5);
         }
         index += 1;
@@ -188,11 +209,13 @@ export function renderChunk(chunk: Uint16Array, baseX: i32, baseY: i32, directio
   let emptyChunk = decodeChunk(emptyArray);
   blocks = visibility(blocks, emptyChunk, emptyChunk);
   let rendered: Array<RenderBlock> = new Array<RenderBlock>(0);
+  let i: i32 = 0;
   for (let a: i32 = 0; a < 16; a++) {
     for (let b: i32 = 0; b < 16; b++) {
       for (let c: i32 = 0; c < 16; c++) {
-        let index = ((a * 256) + (b * 16) + c);
-        if (!blocks[index]) continue;
+        let index = i;
+        i += 1;
+        if (!blocks[index]) continue; // ignore invisible block
         let coordinates = toRenderCoordinates(a, b, c, baseX, baseY);
         let block = new RenderBlock();
         block.x = coordinates.x;
