@@ -13,7 +13,7 @@ function game(req, res) {
     "title": "Mineblock",
     "url": process.env.BASE_URL + "mineblock",
     "tickRate": 1000,
-    "maxPlayers": 1000
+    "maxPlayers": 2
   };
   res.json(game);
 };
@@ -73,8 +73,8 @@ function room(req, res) {
 
 function postRoom(req, res) {
   let id = randomId();
-  let query = 'INSERT INTO rooms (id, settings) VALUES (?, ?)';
-  con.query(query, [id, "{}"], (err, result) => {
+  let query = 'INSERT INTO rooms (id, settings, state) VALUES (?, ?, ?)';
+  con.query(query, [id, "{}", "{}"], (err, result) => {
     if (err) {
       res.status(500).send({ "error": "Error creating room"});
     } else {
@@ -127,7 +127,7 @@ function postPlayer(req, res) {
           }
         });
       } else {
-        let query = 'INSERT INTO players (room_id, player_name, active, inventory) VALUES (?, ?, ?, ?)';
+        let query = 'INSERT INTO players (room_id, player_name, active, state) VALUES (?, ?, ?, ?)';
         con.query(query, [roomId, name, 1, "{}"], (err, result) => {
           if (err) {
             res.status(500).send({ "error": "Error adding player"});

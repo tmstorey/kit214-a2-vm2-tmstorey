@@ -56,7 +56,7 @@ function generateChunk(roomId, chunkX, chunkY) {
       let x = ((chunkX * 16) + i) / 24;
       let y = ((chunkY * 16) + j) / 24;
       let ijIndex = (i * 16) + j;
-      let height = Math.round((noise2D(x, y) + 2) * 3) + 2; // 6-11
+      let height = Math.round((noise2D(x, y) + 2) * 4); // 4-12
       let values = [DIAMOND];
       for (let k = 1; k < 16; k++) {
         if (k < (3 * (height / 4))) {
