@@ -2,7 +2,7 @@
 import express from 'express';
 import dbconn from './dbconn.js';
 import { randomId } from './util.js';
-import { minestate } from './minestate.js';
+import { minestate, TICK_RATE } from './minestate.js';
 
 let con = dbconn("mineblock");
 
@@ -12,7 +12,7 @@ function game(req, res) {
     "id": "mineblock",
     "title": "Mineblock",
     "url": process.env.BASE_URL + "mineblock",
-    "tickRate": 1000,
+    "tickRate": TICK_RATE,
     "maxPlayers": 2
   };
   res.json(game);

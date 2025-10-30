@@ -66,9 +66,14 @@ async function tick() {
         generateChunk(roomId, 1, 1),
         generateChunk(roomId, 0, 1),
         generateChunk(roomId, 0, 0),
+        generateChunk(roomId, -1, 0),
+        generateChunk(roomId, 0, -1),
+        generateChunk(roomId, -1, 1),
+        generateChunk(roomId, 1, -1),
+        generateChunk(roomId, -1, -1),
       ];
       // run update function
-      DIRECTION = (DIRECTION + 1) % 4;
+      //DIRECTION = (DIRECTION + 1) % 4;
       let state = render(chunks, [], 0, 0, DIRECTION);
       tickResolve(state);
       tickPromises.delete(roomId);
@@ -148,7 +153,7 @@ function generateChunk(roomId, chunkX, chunkY) {
 async function minestate(roomId, screen_width, screen_height) {
   let half_width = Math.round((screen_width - BLOCK_WIDTH) / 2);
   let half_height = Math.round((screen_height - BLOCK_HEIGHT) / 2);
-  let centre = toRenderCoordinates(-8, -8, -8, half_width, half_height);
+  let centre = toRenderCoordinates(0, 0, 0, half_width, half_height);
   let blocks = await nextTick(roomId);
   if (!blocks) {
     return loadingState();
@@ -169,4 +174,4 @@ async function minestate(roomId, screen_width, screen_height) {
   return state;
 }
 
-export { minestate };
+export { minestate, TICK_RATE };
