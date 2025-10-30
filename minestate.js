@@ -68,7 +68,7 @@ async function tick() {
         generateChunk(roomId, 0, 0),
       ];
       // run update function
-      //DIRECTION = (DIRECTION + 1) % 4;
+      DIRECTION = (DIRECTION + 1) % 4;
       let state = render(chunks, [], 0, 0, DIRECTION);
       tickResolve(state);
       tickPromises.delete(roomId);

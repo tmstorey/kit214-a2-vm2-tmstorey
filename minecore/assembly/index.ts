@@ -279,7 +279,15 @@ function chunkId(x: i32, y: i32): u64 {
 }
 
 export function render(chunks: Array<EncodedChunk>, players: Array<Vec3>, x: i32, y: i32, direction: u8): Array<RenderBlock> {
-  chunks = chunks.sort((a,b)=>(a.x+a.y)-(b.x+b.y));
+  if (direction == YPOS_XNEG) {
+    chunks = chunks.sort((a,b)=>(a.y-b.y)+(b.x-a.x));
+  } else if (direction == XNEG_YNEG) {
+    chunks = chunks.sort((a,b)=>(b.x-a.x)+(b.y-a.y));
+  } else if (direction == YNEG_XPOS) {
+    chunks = chunks.sort((a,b)=>(b.y-a.y)+(a.x-b.x));
+  } else {  // XPOS_YPOS
+    chunks = chunks.sort((a,b)=>(a.x-b.x)+(a.y-b.y));
+  }
 
   let chunkMap = new Map<u64, Uint8Array>();
   for (let i: i32 = 0; i < chunks.length; i++) {
@@ -323,7 +331,7 @@ export function render(chunks: Array<EncodedChunk>, players: Array<Vec3>, x: i32
     }
     let bChunk = chunkMap.has(bId)? chunkMap.get(bId) : EMPTY_CHUNK;
     let cChunk = chunkMap.has(cId)? chunkMap.get(cId) : EMPTY_CHUNK;
-    let coordinates = toRenderCoordinates(8, b, c, x, y);
+    let coordinates = toRenderCoordinates(0, b, c, x, y);
 
     let chunk = visibility(chunkMap.get(id), bChunk, cChunk);
     blocks = blocks.concat(renderChunk(chunk, coordinates.x, coordinates.y));
