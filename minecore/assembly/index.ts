@@ -23,9 +23,15 @@ const YNEG_XPOS = 3;
 
 const EMPTY_CHUNK = new Uint8Array(4096).fill(0);
 
-class RenderCoordinates {
+class Vec2 {
   x: i32 = 0;
   y: i32 = 0;
+}
+
+class Vec3 {
+  x: i32 = 0;
+  y: i32 = 0;
+  z: i32 = 0;
 }
 
 class RenderBlock {
@@ -41,24 +47,24 @@ class EncodedChunk {
   chunk: Uint16Array = new Uint16Array(1).fill(0);
 }
 
-export function toRenderCoordinates(a: i32, b: i32, c: i32, x: i32, y: i32): RenderCoordinates {
+export function toRenderCoordinates(a: i32, b: i32, c: i32, x: i32, y: i32): Vec2 {
   /*
   Trimetric projection function
   Uses ABC coordinate system to avoid unneccessary confusion
   A is Altitude, B is Breadth, C is Couldn't think of a C word
-     a
-     |
-     |
-    / `-._
-   /       `-._
-  c             `b
+           a
+           |
+           |
+        _.-'\
+    _.-'     \
+  b           c
   a lines of blocks are 72 pixels in height
   b lines are 72 pixels in witdh and 36 in height
   c lines are 48 in both width and height  
   x =   0a - 72b + 48c
   y = -72a + 36b + 48c
   */
-  let coordinates = new RenderCoordinates;
+  let coordinates = new Vec2;
   coordinates.x = x - (72 * b) + (48 * c);
   coordinates.y = y - (72 * a) + (36 * b) + (48 * c);
   return coordinates;
@@ -107,7 +113,7 @@ function decodeChunk(eChunk: EncodedChunk): Uint8Array {
   return decoded;
 }
 
-export function encodeChunk(chunk: Uint8Array): EncodedChunk {
+export function encodeChunk(chunk: Uint8Array, x: i32, y: i32): EncodedChunk {
   let blockArray = new Uint8Array(4).fill(0);
   blockArray[3] = chunk[0];
   let block = encodeBlock(blockArray);
@@ -125,6 +131,8 @@ export function encodeChunk(chunk: Uint8Array): EncodedChunk {
   encodedChunkArray.set(chunkArray);
   let encoded = new EncodedChunk();
   encoded.chunk = encodedChunkArray;
+  encoded.x = x;
+  encoded.y = y;
   return encoded;
 }
 
@@ -241,9 +249,7 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
   return chunk;
 }
 
-export function renderChunk(eChunk: EncodedChunk, x: i32, y: i32, direction: u8): Array<RenderBlock> {
-  let chunk = directionalise(decodeChunk(eChunk), direction);
-  chunk = visibility(chunk, EMPTY_CHUNK, EMPTY_CHUNK);
+function renderChunk(chunk: Uint8Array, x: i32, y: i32): Array<RenderBlock> {
   let rendered: Array<RenderBlock> = new Array<RenderBlock>(0);
   let i: i32 = 0;
   for (let a: i32 = 0; a < 16; a++) {
@@ -263,4 +269,65 @@ export function renderChunk(eChunk: EncodedChunk, x: i32, y: i32, direction: u8)
     }
   }
   return rendered;
+}
+
+function chunkId(x: i32, y: i32): u64 {
+  let x64 = x as u64;
+  let y64 = y as u64;
+  let id = ((x64 & 0xffffffff) << 32) | (y64 & 0xffffffff);
+  return id;
+}
+
+export function render(chunks: Array<EncodedChunk>, players: Array<Vec3>, x: i32, y: i32, direction: u8): Array<RenderBlock> {
+  chunks = chunks.sort((a,b)=>(a.x+a.y)-(b.x+b.y));
+
+  let chunkMap = new Map<u64, Uint8Array>();
+  for (let i: i32 = 0; i < chunks.length; i++) {
+    let id = chunkId(chunks[i].x, chunks[i].y);
+    let chunk = decodeChunk(chunks[i]);
+    chunk = directionalise(chunk, direction);
+    chunkMap.set(id, chunk);
+  }
+
+  let blocks = new Array<RenderBlock>(0);
+
+  for (let i: i32 = 0; i < chunks.length; i++) {
+    let cx = chunks[i].x;
+    let cy = chunks[i].y;
+    let id = chunkId(chunks[i].x, chunks[i].y);
+
+    let b: i32;
+    let c: i32;
+    let bId: u64;
+    let cId: u64;
+    if (direction == YPOS_XNEG) {
+      b = cy * 16;
+      c = cx * -16;
+      bId = chunkId(cx, cy + 1);
+      cId = chunkId(cx - 1, cy);
+    } else if (direction == XNEG_YNEG) {
+      b = cx * -16;
+      c = cy * -16;
+      bId = chunkId(cx - 1, cy);
+      cId = chunkId(cx, cy - 1);
+    } else if (direction == YNEG_XPOS) {
+      b = cy * -16;
+      c = cx * 16;
+      bId = chunkId(cx, cy - 1);
+      cId = chunkId(cx + 1, cy);
+    } else {  // XPOS_YPOS
+      b = cx * 16;
+      c = cy * 16;
+      bId = chunkId(cx + 1, cy);
+      cId = chunkId(cx, cy + 1);
+    }
+    let bChunk = chunkMap.has(bId)? chunkMap.get(bId) : EMPTY_CHUNK;
+    let cChunk = chunkMap.has(cId)? chunkMap.get(cId) : EMPTY_CHUNK;
+    let coordinates = toRenderCoordinates(8, b, c, x, y);
+
+    let chunk = visibility(chunkMap.get(id), bChunk, cChunk);
+    blocks = blocks.concat(renderChunk(chunk, coordinates.x, coordinates.y));
+  }
+
+  return blocks;
 }

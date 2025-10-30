@@ -3,7 +3,7 @@ import Rand, { PRNG } from 'rand-seed';
 import { createNoise2D } from 'simplex-noise';
 import dbconn from './dbconn.js';
 import { loadingState } from './util.js';
-import { toRenderCoordinates, renderChunk, encodeChunk } from "./minecore/build/release.js";
+import { toRenderCoordinates, render, encodeChunk } from "./minecore/build/release.js";
 
 const AIR = 0;
 const STONE = 1;
@@ -61,10 +61,15 @@ async function tick() {
     let roomId = room.id;
     let tickResolve = tickResolves.get(roomId);
     if (tickResolve) {
-      let chunk = generateChunk(roomId, 0, 0);
+      let chunks = [
+        generateChunk(roomId, 1, 0),
+        generateChunk(roomId, 1, 1),
+        generateChunk(roomId, 0, 1),
+        generateChunk(roomId, 0, 0),
+      ];
       // run update function
       //DIRECTION = (DIRECTION + 1) % 4;
-      let state = renderChunk(chunk, 0, 0, DIRECTION);
+      let state = render(chunks, [], 0, 0, DIRECTION);
       tickResolve(state);
       tickPromises.delete(roomId);
       tickResolves.delete(roomId);
@@ -102,7 +107,7 @@ async function getRooms() {
 
 function noise(room, block) {
   const rand = new Rand(`${room}${block}`, PRNG.xoshiro128ss);
-  const prng = () => {return rand.next();};
+  const prng = ()=>{return rand.next();};
   const noise2D = createNoise2D(prng);
   return noise2D;
 }
@@ -136,7 +141,7 @@ function generateChunk(roomId, chunkX, chunkY) {
       }
     }
   }
-  let encoded = encodeChunk(chunk);
+  let encoded = encodeChunk(chunk, chunkX, chunkY);
   return encoded;
 }
 
