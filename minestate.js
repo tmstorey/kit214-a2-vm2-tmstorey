@@ -1,6 +1,8 @@
 
 import Rand, { PRNG } from 'rand-seed';
 import { createNoise2D } from 'simplex-noise';
+import dbconn from './dbconn.js';
+import { loadingState } from './util.js';
 import { toRenderCoordinates, renderChunk, encodeChunk } from "./minecore/build/release.js";
 
 const AIR = 0;
@@ -13,15 +15,17 @@ const GRASS = 6;
 const WOOD = 7;
 const LEAVES = 8;
 const TABLE = 9;
-const CHEST = 10;
-const OBSIDIAN = 11;
-const LAVA = 12;
-const LAVA_FLOWING = 13;
-const WATER = 14;
-const WATER_FLOWING = 15;
+const OBSIDIAN = 10;
+const LAVA = 11;
+const LAVA_FLOWING = 12;
+const WATER = 13;
+const WATER_FLOWING = 14;
+const PLAYER = 15;
 
 const BLOCK_WIDTH = 120;
 const BLOCK_HEIGHT = 156;
+
+const TICK_RATE = 1000;
 
 const STATIC = `${process.env.BASE_URL}static`;
 
@@ -46,10 +50,65 @@ const IMAGES = [
 
 let DIRECTION = 0;
 
-function generateChunk(roomId, chunkX, chunkY) {
-  const rand = new Rand(roomId, PRNG.xoshiro128ss);
+let con = dbconn("mineblock");
+
+let tickPromises = new Map();
+let tickResolves = new Map();
+
+async function tick() {
+  let rooms = await getRooms();
+  for (const room of rooms) {
+    let roomId = room.id;
+    let tickResolve = tickResolves.get(roomId);
+    if (tickResolve) {
+      let chunk = generateChunk(roomId, 0, 0);
+      // run update function
+      //DIRECTION = (DIRECTION + 1) % 4;
+      let state = renderChunk(chunk, 0, 0, DIRECTION);
+      tickResolve(state);
+      tickPromises.delete(roomId);
+      tickResolves.delete(roomId);
+    }
+  }
+}
+
+setInterval(tick, TICK_RATE);
+
+async function nextTick(roomId) {
+  let tickPromise = tickPromises.get(roomId);
+  if (!tickPromise) {
+    let promise = new Promise((resolve) => {
+      tickResolves.set(roomId, resolve);
+    });
+    tickPromises.set(roomId, promise);
+    tickPromise = promise;
+  }
+  return tickPromise;
+}
+
+async function getRooms() {
+  let promise = new Promise((resolve, reject) => {
+    let query = 'SELECT * FROM rooms';
+    con.query(query, (err, rows) => {
+      if (err){
+        reject({code: 500, error: "Internal server error", source: err});
+      } else {
+        resolve(rows);
+      }
+    });
+  });
+  return await promise;
+}
+
+function noise(room, block) {
+  const rand = new Rand(`${room}${block}`, PRNG.xoshiro128ss);
   const prng = () => {return rand.next();};
   const noise2D = createNoise2D(prng);
+  return noise2D;
+}
+
+function generateChunk(roomId, chunkX, chunkY) {
+  const noise2D = noise(roomId, '');
   let chunk = new Uint8Array(4096).fill(0);
   for (let i = 0; i < 16; i++) {
     for (let j = 0; j < 16; j++) {
@@ -81,26 +140,20 @@ function generateChunk(roomId, chunkX, chunkY) {
   return encoded;
 }
 
-function minestate(con, roomId, screen_width, screen_height) {
-  /*
-  let chunk = {
-    x: 0,
-    y: 0,
-    chunk: new Uint16Array([0x0001, 0x1006, 0x1800])
-  };
-  */
-  let chunk = generateChunk(roomId, 0, 0);
+async function minestate(roomId, screen_width, screen_height) {
   let half_width = Math.round((screen_width - BLOCK_WIDTH) / 2);
   let half_height = Math.round((screen_height - BLOCK_HEIGHT) / 2);
   let centre = toRenderCoordinates(-8, -8, -8, half_width, half_height);
-  let blocks = renderChunk(chunk, centre.x, centre.y, DIRECTION);
-  DIRECTION = (DIRECTION + 1) % 4;
+  let blocks = await nextTick(roomId);
+  if (!blocks) {
+    return loadingState();
+  }
   let state = [];
   for (const block of blocks) {
     let box = {
       type: "box",
-      x: block.x,
-      y: block.y,
+      x: block.x + centre.x,
+      y: block.y + centre.y,
       width: BLOCK_WIDTH,
       height: BLOCK_HEIGHT,
       image: IMAGES[block.block],

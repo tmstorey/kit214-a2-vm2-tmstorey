@@ -9,12 +9,12 @@ const GRASS = 6;
 const WOOD = 7;
 const LEAVES = 8;
 const TABLE = 9;
-const CHEST = 10;
-const OBSIDIAN = 11;
-const LAVA = 12;
-const LAVA_FLOWING = 13;
-const WATER = 14;
-const WATER_FLOWING = 15;
+const OBSIDIAN = 10;
+const LAVA = 11;
+const LAVA_FLOWING = 12;
+const WATER = 13;
+const WATER_FLOWING = 14;
+const PLAYER = 15;
 
 const XPOS_YPOS = 0;
 const YPOS_XNEG = 1;
@@ -183,7 +183,7 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
         } else {
           block = chunk[chunkIndex];
         }
-        if (block > 12) { // translucent blocks
+        if (block >= 12) { // translucent blocks
           translucent[aIndex] |= 1 << a;
           translucent[bIndex] |= 1 << b;
           translucent[cIndex] |= 1 << c;

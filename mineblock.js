@@ -156,11 +156,11 @@ async function state(req, res) {
   let roomId = req.params.id;
   let screen_width = parseInt(req.query.width);
   let screen_height = parseInt(req.query.height);
-  let state = minestate(con, roomId, screen_width, screen_height);
+  let state = await minestate(roomId, screen_width, screen_height);
   res.json(state);
 };
 
-function input(req, res) {
+async function input(req, res) {
   let input = [
     {
       "text": "test input",
