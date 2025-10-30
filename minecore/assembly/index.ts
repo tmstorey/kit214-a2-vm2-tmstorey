@@ -21,6 +21,8 @@ const YPOS_XNEG = 1;
 const XNEG_YNEG = 2;
 const YNEG_XPOS = 3;
 
+const EMPTY_CHUNK = new Uint8Array(4096).fill(0);
+
 class RenderCoordinates {
   x: i32 = 0;
   y: i32 = 0;
@@ -33,7 +35,13 @@ class RenderBlock {
   variant: u8 = 0;
 }
 
-export function toRenderCoordinates(a: i32, b: i32, c: i32, baseX: i32, baseY: i32): RenderCoordinates {
+class EncodedChunk {
+  x: i32 = 0;
+  y: i32 = 0;
+  chunk: Uint16Array = new Uint16Array(1).fill(0);
+}
+
+export function toRenderCoordinates(a: i32, b: i32, c: i32, x: i32, y: i32): RenderCoordinates {
   /*
   Trimetric projection function
   Uses ABC coordinate system to avoid unneccessary confusion
@@ -41,47 +49,57 @@ export function toRenderCoordinates(a: i32, b: i32, c: i32, baseX: i32, baseY: i
      a
      |
      |
-    / `-.
-   /      `-.
-  c           `b
+    / `-._
+   /       `-._
+  c             `b
   a lines of blocks are 72 pixels in height
   b lines are 72 pixels in witdh and 36 in height
   c lines are 48 in both width and height  
-  x =   0a + 72b - 48c
-  y = -72a - 36b - 48c
+  x =   0a - 72b + 48c
+  y = -72a + 36b + 48c
   */
   let coordinates = new RenderCoordinates;
-  coordinates.x = baseX - (72 * b) + (48 * c);
-  coordinates.y = baseY - (72 * a) + (36 * b) + (48 * c);
+  coordinates.x = x - (72 * b) + (48 * c);
+  coordinates.y = y - (72 * a) + (36 * b) + (48 * c);
   return coordinates;
 
 }
 
-export function decodeBlock(block: u16): Uint16Array {
-  let array = new Uint16Array(4);
-  array[0] = (block >> 12) as u16;
-  array[1] = ((block >> 8) & 0xf) as u16;
-  array[2] = ((block >> 4) & 0xf) as u16;
-  array[3] = (block & 0xf) as u16;
+function decodeBlock(block: u16): Uint8Array {
+  let array = new Uint8Array(4);
+  array[0] = (block >> 12) as u8;
+  array[1] = ((block >> 8) & 0xf) as u8;
+  array[2] = ((block >> 4) & 0xf) as u8;
+  array[3] = (block & 0xf) as u8;
   return array;
 }
 
-function decodeChunk(chunk: Uint16Array): Uint8Array {
+function encodeBlock(array: Uint8Array): u16 {
+  let block: u16 = 0;
+  block |= ((array[0] & 0xf) as u16) << 12;
+  block |= ((array[1] & 0xf) as u16) << 8;
+  block |= ((array[2] & 0xf) as u16) << 4;
+  block |= (array[3] & 0xf) as u16;
+  return block;
+}
+
+function decodeChunk(eChunk: EncodedChunk): Uint8Array {
+  let chunk = eChunk.chunk;
   let block = decodeBlock(chunk[0]);
-  let blockType = block[3] as u8;
+  let blockType = block[3];
   let start = 0;
   let decoded = new Uint8Array(4096);
   for (let i: i32 = 1; i < chunk.length; i++) {
     let block = decodeBlock(chunk[i]);
-    let z = block[0];
-    let x = block[1];
-    let y = block[2];
-    let end = ((z * 256) + (x * 16) + y) as i32;
+    let z = block[0] as i32;
+    let x = block[1] as i32;
+    let y = block[2] as i32;
+    let end = ((z * 256) + (x * 16) + y);
     for (let j: i32 = start; j < end; j++) {
       decoded[j] = blockType;
     }
     start = end;
-    blockType = block[3] as u8;
+    blockType = block[3];
   }
   for (let j: i32 = start; j < 4096; j++) {
     decoded[j] = blockType;
@@ -89,21 +107,41 @@ function decodeChunk(chunk: Uint16Array): Uint8Array {
   return decoded;
 }
 
+export function encodeChunk(chunk: Uint8Array): EncodedChunk {
+  let blockArray = new Uint8Array(4).fill(0);
+  blockArray[3] = chunk[0];
+  let block = encodeBlock(blockArray);
+  let chunkArray = new Array<u16>(1).fill(block);
+  for (let i: i32 = 1; i < chunk.length; i++) {
+    if (chunk[i] == blockArray[3]) continue;
+    blockArray[0] = (i / 256) % 16;
+    blockArray[1] = (i / 16) % 16;
+    blockArray[2] = i % 16;
+    blockArray[3] = chunk[i];
+    block = encodeBlock(blockArray);
+    chunkArray.push(block);
+  }
+  let encodedChunkArray = new Uint16Array(chunkArray.length);
+  encodedChunkArray.set(chunkArray);
+  let encoded = new EncodedChunk();
+  encoded.chunk = encodedChunkArray;
+  return encoded;
+}
+
 function directionalise(chunk: Uint8Array, direction: u8): Uint8Array {
-  if(direction == XPOS_YPOS) return chunk;
+  if (direction == XPOS_YPOS) return chunk;
 
   let directional: Uint8Array = new Uint8Array(4096);
   let index = 0;
   for (let z: i32 = 0; z < 16; z++) {
     for (let x: i32 = 0; x < 16; x++) {
       for (let y: i32 = 0; y < 16; y++) {
-        //let index = (z * 256) + (x * 16) + y;
         let newIndex: i32;
-        if(direction == YPOS_XNEG) {
+        if (direction == YPOS_XNEG) {
           newIndex = (z * 256) + (y * 16) + (15 - x);
-        } else if(direction == XNEG_YNEG) {
+        } else if (direction == XNEG_YNEG) {
           newIndex = (z * 256) + ((15 - x) * 16) + (15 - y);
-        } else  if(direction == YNEG_XPOS) {
+        } else if (direction == YNEG_XPOS) {
           newIndex = (z * 256) + ((15 - y) * 16) + x;
         } else { // go with XPOS_YPOS
           newIndex = index;
@@ -203,11 +241,9 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
   return chunk;
 }
 
-export function renderChunk(chunk: Uint16Array, baseX: i32, baseY: i32, direction: u8): Array<RenderBlock> {
-  let blocks = directionalise(decodeChunk(chunk), direction);
-  let emptyArray = new Uint16Array(1).fill(0);
-  let emptyChunk = decodeChunk(emptyArray);
-  blocks = visibility(blocks, emptyChunk, emptyChunk);
+export function renderChunk(eChunk: EncodedChunk, x: i32, y: i32, direction: u8): Array<RenderBlock> {
+  let chunk = directionalise(decodeChunk(eChunk), direction);
+  chunk = visibility(chunk, EMPTY_CHUNK, EMPTY_CHUNK);
   let rendered: Array<RenderBlock> = new Array<RenderBlock>(0);
   let i: i32 = 0;
   for (let a: i32 = 0; a < 16; a++) {
@@ -215,13 +251,13 @@ export function renderChunk(chunk: Uint16Array, baseX: i32, baseY: i32, directio
       for (let c: i32 = 0; c < 16; c++) {
         let index = i;
         i += 1;
-        if (!blocks[index]) continue; // ignore invisible block
-        let coordinates = toRenderCoordinates(a, b, c, baseX, baseY);
+        if (!chunk[index]) continue; // ignore invisible block
+        let coordinates = toRenderCoordinates(a, b, c, x, y);
         let block = new RenderBlock();
         block.x = coordinates.x;
         block.y = coordinates.y;
-        block.block = blocks[index] & 0xf;
-        block.variant = blocks[index] >> 4;
+        block.block = chunk[index] & 0xf;
+        block.variant = chunk[index] >> 4;
         rendered.push(block);
       }
     }
