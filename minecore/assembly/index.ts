@@ -1,12 +1,12 @@
 
 const AIR = 0;
-const STONE = 1;
+const WOOD = 1;
 const COBBLESTONE = 2;
 const IRON = 3;
 const DIAMOND = 4;
-const DIRT = 5;
-const GRASS = 6;
-const WOOD = 7;
+const STONE = 5;
+const DIRT = 6;
+const GRASS = 7;
 const LEAVES = 8;
 const TABLE = 9;
 const OBSIDIAN = 10;

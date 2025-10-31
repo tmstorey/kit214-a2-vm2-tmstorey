@@ -6,13 +6,13 @@ import { loadingState } from './util.js';
 import { toRenderCoordinates, render, encodeChunk } from "./minecore/build/release.js";
 
 const AIR = 0;
-const STONE = 1;
+const WOOD = 1;
 const COBBLESTONE = 2;
 const IRON = 3;
 const DIAMOND = 4;
-const DIRT = 5;
-const GRASS = 6;
-const WOOD = 7;
+const STONE = 5;
+const DIRT = 6;
+const GRASS = 7;
 const LEAVES = 8;
 const TABLE = 9;
 const OBSIDIAN = 10;
@@ -31,16 +31,16 @@ const STATIC = `${process.env.BASE_URL}static`;
 
 const IMAGES = [
   null,
-  `${STATIC}/stone.png`,
+  `${STATIC}/wood.png`,
   `${STATIC}/cobblestone.png`,
   `${STATIC}/iron.png`,
   `${STATIC}/diamond.png`,
+  `${STATIC}/stone.png`,
   `${STATIC}/dirt.png`,
   `${STATIC}/grass.png`,
-  null,
-  null,
-  null,
-  null,
+  `${STATIC}/leaves.png`,
+  `${STATIC}/table.png`,
+  `${STATIC}/obsidian.png`,
   null,
   null,
   null,
@@ -126,7 +126,7 @@ function generateChunk(roomId, chunkX, chunkY) {
       let y = ((chunkY * 16) + j) / 24;
       let ijIndex = (i * 16) + j;
       let height = Math.round((noise2D(x, y) + 2) * 4); // 4-12
-      let values = [DIAMOND];
+      let values = [OBSIDIAN];
       for (let k = 1; k < 16; k++) {
         if (k < (3 * (height / 4))) {
           values.push(STONE);
