@@ -3,7 +3,7 @@ import Rand, { PRNG } from 'rand-seed';
 import { createNoise2D } from 'simplex-noise';
 import dbconn from './dbconn.js';
 import { loadingState } from './util.js';
-import { toRenderCoordinates, render, encodeChunk } from "./minecore/build/release.js";
+import { encodeChunk, findLand, render, toRenderCoordinates } from "./minecore/build/release.js";
 
 const AIR = 0;
 const WOOD = 1;
@@ -66,11 +66,30 @@ async function tick() {
         generateChunk(roomId, 1, -1),
         generateChunk(roomId, -1, -1),
       ];
+      let playerRows = await getPlayers(roomId);
+      let players = [];
+      let index = 0;
+      for (let row of playerRows) {
+        let state = JSON.parse(row.state);
+        if (!(state.initialized)) {
+          row = await initializePlayer(row, chunks[0]);
+          state = JSON.parse(row.state);
+        }
+        if (row.active) {
+          let player = {
+            x: state.x,
+            y: state.y,
+            z: state.z,
+            id: index
+          };
+          players.push(player);
+          index += 1;
+        }
+      }
       // run update function
       //DIRECTION = (DIRECTION + 1) % 4;
-      let player = {x: 12, y: 7, z: 9, id: 1};
-      let state = render(chunks, [player], 0, 0, DIRECTION);
-      tickResolve(state);
+      let state = render(chunks, players, 0, 0, DIRECTION);
+      tickResolve({blocks: state, players: playerRows});
       tickPromises.delete(roomId);
       tickResolves.delete(roomId);
     }
@@ -105,6 +124,59 @@ async function getRooms() {
   return await promise;
 }
 
+async function getPlayers(roomId) {
+  let promise = new Promise((resolve, reject) => {
+    let query = 'SELECT * FROM players WHERE room_id = ? ORDER BY id';
+    con.query(query, [roomId], (err, rows) => {
+      if (err){
+        reject({code: 500, error: "Internal server error", source: err});
+      } else {
+        resolve(rows);
+      }
+    });
+  });
+  return await promise;
+}
+
+async function initializePlayer(row, chunk) {
+  let promise = new Promise((resolve, reject) => {
+    let rand = new Rand(`${row.room_id}-${row.player_name}`, PRNG.xoshiro128ss);
+    let randInt = (n)=>Math.ceil(rand.next()*(n-1));
+    let state = JSON.parse(row.state);
+
+    state["hairstyle"] = randInt(2);
+    state["skin"] = randInt(4);
+    state["colour"] = randInt(6);
+    state["direction"] = 0;
+    state["crouch"] = false;
+    state["inventory"] = [];
+    state["initialized"] = true;
+
+    let land = findLand(chunk);
+    state["x"] = land.x;
+    state["y"] = land.y;
+    state["z"] = land.z;
+
+    let query = 'UPDATE players SET state = ? WHERE (room_id = ?) AND (id = ?)';
+    con.query(query, [JSON.stringify(state), row.room_id, row.id], (err, result) => {
+      if (err){
+        reject({code: 500, error: "Internal server error", source: err});
+      } else {
+        let query = 'SELECT * FROM players WHERE (room_id = ?) AND (id = ?)';
+        con.query(query, [row.room_id, row.id], (err, rows) => {
+          if (err){
+            reject({code: 500, error: "Internal server error", source: err});
+          } else {
+            resolve(rows[0]);
+          }
+        });
+      }
+    });
+  });
+  return await promise;
+}
+
+
 function renderBlock(block, xOffset, yOffset) {
   let box = {
     type: "box",
@@ -133,9 +205,12 @@ function renderBlock(block, xOffset, yOffset) {
   return blocks;
 }
 
-function renderPlayer(block, xOffset, yOffset) {
+function renderPlayer(block, player, xOffset, yOffset) {
   const HALF_B = 36;
   const HALF_C = 24;
+  const directions = ["sw", "nw", "ne", "se"];
+  const colours = ["brown", "cyan", "green", "orange", "pink", "purple"];
+
   let box = {
     type: "box",
     x: block.x + xOffset + HALF_C,
@@ -145,27 +220,28 @@ function renderPlayer(block, xOffset, yOffset) {
   };
   let blocks = [];
 
-  // update to get from database
-  let skin = 4;
-  let direction = "se";
-  let colour = "pink";
-  let hairstyle = 2;
-  let dimension = (direction == "sw" || direction == "ne" ) ? "b" : "c";
-  let crouch = false;
+  let state = JSON.parse(player.state);
+
+  let skin = state.skin;
+  let direction = directions[state.direction];
+  let hairstyle = state.hairstyle;
+  let colour = colours[state.colour];
+  let dimension = (state.direction % 2) ? "b" : "c";
+  let crouch = state.crouch;
 
   if (crouch) {
     if (direction == "sw") {
-      box.y += HALF_B / 2;
-      box.x -= HALF_B / 2;
+      box.y += HALF_B / 4 - 2;
+      box.x -= HALF_B / 2 - 2;
     } else if (direction == "nw") {
-      box.y -= HALF_C / 2;
-      box.x -= HALF_C / 2;
+      box.y -= HALF_C / 2 - 2;
+      box.x -= HALF_C / 2 - 2;
     } else if (direction == "ne") {
-      box.y -= HALF_B / 2;
-      box.x += HALF_B / 2;
+      box.y -= HALF_B / 4 - 2;
+      box.x += HALF_B / 2 - 2;
     } else { // se
-      box.y += HALF_C / 2;
-      box.x += HALF_C / 2;
+      box.y += HALF_C / 2 - 2;
+      box.x += HALF_C / 2 - 2;
     }
   }
 
@@ -179,11 +255,11 @@ function renderPlayer(block, xOffset, yOffset) {
       box.y += 3;
       box.x -= 6;
     } else if (direction == "nw") {
-      box.y -= 3;
-      box.x -= 6;
-    } else if (direction == "ne") {
       box.y -= 4;
-      box.x += 4;
+      box.x -= 4;
+    } else if (direction == "ne") {
+      box.y -= 3;
+      box.x += 6;
     } else { // se
       box.y += 4;
       box.x += 4;
@@ -242,16 +318,17 @@ function generateChunk(roomId, chunkX, chunkY) {
 async function minestate(roomId, screen_width, screen_height) {
   let half_width = Math.round((screen_width - BLOCK_WIDTH) / 2);
   let half_height = Math.round((screen_height - BLOCK_HEIGHT) / 2);
-  let centre = toRenderCoordinates(6, -2, 8, half_width, half_height);
-  let blocks = await nextTick(roomId);
-  if (!blocks) {
+  let centre = toRenderCoordinates(0, 7, 9, half_width, half_height);
+  let data = await nextTick(roomId);
+  if (!data) {
     return loadingState();
   }
   let state = [];
-  for (const block of blocks) {
+  for (const block of data.blocks) {
     let boxes;
     if (block.block == PLAYER) {
-      boxes = renderPlayer(block, centre.x, centre.y);
+      let player = data.players[block.variant];
+      boxes = renderPlayer(block, player, centre.x, centre.y);
     } else {
       boxes = renderBlock(block, centre.x, centre.y);
     }

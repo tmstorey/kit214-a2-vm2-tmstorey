@@ -371,3 +371,25 @@ export function render(chunks: Array<EncodedChunk>, players: Array<Player>, x: i
 
   return blocks;
 }
+
+export function findLand(eChunk: EncodedChunk): Vec3 {
+  let land = new Vec3();
+  land.z = 8;
+  let chunk = decodeChunk(eChunk);
+  for (let x: i32 = 0; x < 16; x++) {
+    for (let y: i32 = 0; y < 16; y++) {
+      for (let z: i32 = 15; z >= 9; z--) {
+        let chunkIndex = ((z % 16) * 256) + ((x % 16) * 16) + (y % 16);
+        let block = chunk[chunkIndex];
+        if (block == LEAVES || block == WOOD) break;
+        if (block != AIR && block < LAVA) {
+          land.x = x;
+          land.y = y;
+          land.z = z + 1;
+          return land;
+        }
+      }
+    }
+  }
+  return land;  // no land in the chunk, oh well
+}

@@ -115,7 +115,9 @@ function postPlayer(req, res) {
         if (row["active"]) playerCount += 1;
         if (row["player_name"] == name) existingPlayer = true;
       }
-      if (playerCount >= 2) {
+      if (rows.length >= 100) {
+        res.status(409).send({ "error": "Maximum 100 total players"});
+      } else if (playerCount >= 2) {
         res.status(409).send({ "error": "Maximum two active players"});
       } else if (existingPlayer) {
         let query = 'UPDATE players SET active = 1 WHERE (room_id = ?) AND (player_name = ?)';
@@ -128,7 +130,7 @@ function postPlayer(req, res) {
         });
       } else {
         let query = 'INSERT INTO players (room_id, player_name, active, state) VALUES (?, ?, ?, ?)';
-        con.query(query, [roomId, name, 1, "{}"], (err, result) => {
+        con.query(query, [roomId, name, 1, '{"initialized": false}'], (err, result) => {
           if (err) {
             res.status(500).send({ "error": "Error adding player"});
           } else {
