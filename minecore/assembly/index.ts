@@ -1,20 +1,20 @@
 
-const AIR = 0;
-const WOOD = 1;
-const COBBLESTONE = 2;
-const IRON = 3;
-const DIAMOND = 4;
-const STONE = 5;
-const DIRT = 6;
-const GRASS = 7;
-const LEAVES = 8;
-const TABLE = 9;
-const OBSIDIAN = 10;
-const LAVA = 11;
-const LAVA_FLOWING = 12;
-const WATER = 13;
-const WATER_FLOWING = 14;
-const PLAYER = 15;
+const AIR: u8 = 0;
+const WOOD: u8 = 1;
+const COBBLESTONE: u8 = 2;
+const IRON: u8 = 3;
+const DIAMOND: u8 = 4;
+const STONE: u8 = 5;
+const DIRT: u8 = 6;
+const GRASS: u8 = 7;
+const LEAVES: u8 = 8;
+const TABLE: u8 = 9;
+const OBSIDIAN: u8 = 10;
+const LAVA: u8 = 11;
+const LAVA_FLOWING: u8 = 12;
+const WATER: u8 = 13;
+const WATER_FLOWING: u8 = 14;
+const PLAYER: u8 = 15;
 
 const XPOS_YPOS = 0;
 const YPOS_XNEG = 1;
@@ -32,6 +32,13 @@ class Vec3 {
   x: i32 = 0;
   y: i32 = 0;
   z: i32 = 0;
+}
+
+class Player {
+  x: i32 = 0;
+  y: i32 = 0;
+  z: i32 = 0;
+  id: u8 = 0;
 }
 
 class RenderBlock {
@@ -238,7 +245,7 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
         let isTranslucent = aT | bT | cT;
         let rendered = isSolid | isTranslucent;
         if (!rendered) {  // block is air or hidden on all sides
-          chunk[index] = 0;
+          chunk[index] = AIR;
         } else if (isTranslucent && chunk[index] == WATER) { // set water variant
           chunk[index] = chunk[index] | (aT << 6) | (bT << 5) | (cT << 4);
         }
@@ -249,22 +256,32 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
   return chunk;
 }
 
-function renderChunk(chunk: Uint8Array, x: i32, y: i32): Array<RenderBlock> {
+function renderChunk(chunk: Uint8Array, players: Array<Player>, x: i32, y: i32): Array<RenderBlock> {
   let rendered: Array<RenderBlock> = new Array<RenderBlock>(0);
-  let i: i32 = 0;
+  let index: i32 = 0;
   for (let a: i32 = 0; a < 16; a++) {
     for (let b: i32 = 0; b < 16; b++) {
       for (let c: i32 = 0; c < 16; c++) {
-        let index = i;
-        i += 1;
-        if (!chunk[index]) continue; // ignore invisible block
         let coordinates = toRenderCoordinates(a, b, c, x, y);
-        let block = new RenderBlock();
-        block.x = coordinates.x;
-        block.y = coordinates.y;
-        block.block = chunk[index] & 0xf;
-        block.variant = chunk[index] >> 4;
-        rendered.push(block);
+        if (chunk[index]) {
+          let block = new RenderBlock();
+          block.x = coordinates.x;
+          block.y = coordinates.y;
+          block.block = chunk[index] & 0xf;
+          block.variant = chunk[index] >> 4;
+          rendered.push(block);
+        }
+        for (let p = 0; p < players.length; p++) {
+          if (players[p].x == b && players[p].y == c && players[p].z == a) {
+            let player = new RenderBlock();
+            player.x = coordinates.x;
+            player.y = coordinates.y;
+            player.block = PLAYER;
+            player.variant = players[p].id;
+            rendered.push(player);
+          }
+        }
+        index += 1;
       }
     }
   }
@@ -278,7 +295,7 @@ function chunkId(x: i32, y: i32): u64 {
   return id;
 }
 
-export function render(chunks: Array<EncodedChunk>, players: Array<Vec3>, x: i32, y: i32, direction: u8): Array<RenderBlock> {
+export function render(chunks: Array<EncodedChunk>, players: Array<Player>, x: i32, y: i32, direction: u8): Array<RenderBlock> {
   if (direction == YPOS_XNEG) {
     chunks = chunks.sort((a,b)=>(a.y-b.y)+(b.x-a.x));
   } else if (direction == XNEG_YNEG) {
@@ -333,8 +350,23 @@ export function render(chunks: Array<EncodedChunk>, players: Array<Vec3>, x: i32
     let cChunk = chunkMap.has(cId)? chunkMap.get(cId) : EMPTY_CHUNK;
     let coordinates = toRenderCoordinates(0, b, c, x, y);
 
+    let chunkPlayers = new Array<Player>();
+    for (let p = 0; p < players.length; p++) {
+      if (
+        (players[p].x / 16) == chunks[i].x &&
+        (players[p].y / 16) == chunks[i].y
+      ) {
+        let player = new Player();
+        player.x = players[p].x % 16;
+        player.y = players[p].y % 16;
+        player.z = players[p].z;
+        player.id = players[p].id;
+        chunkPlayers.push(player);
+      }
+    }
+
     let chunk = visibility(chunkMap.get(id), bChunk, cChunk);
-    blocks = blocks.concat(renderChunk(chunk, coordinates.x, coordinates.y));
+    blocks = blocks.concat(renderChunk(chunk, chunkPlayers, coordinates.x, coordinates.y));
   }
 
   return blocks;

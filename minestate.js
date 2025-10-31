@@ -68,7 +68,8 @@ async function tick() {
       ];
       // run update function
       //DIRECTION = (DIRECTION + 1) % 4;
-      let state = render(chunks, [], 0, 0, DIRECTION);
+      let player = {x: 12, y: 7, z: 9, id: 1};
+      let state = render(chunks, [player], 0, 0, DIRECTION);
       tickResolve(state);
       tickPromises.delete(roomId);
       tickResolves.delete(roomId);
@@ -132,6 +133,72 @@ function renderBlock(block, xOffset, yOffset) {
   return blocks;
 }
 
+function renderPlayer(block, xOffset, yOffset) {
+  const HALF_B = 36;
+  const HALF_C = 24;
+  let box = {
+    type: "box",
+    x: block.x + xOffset + HALF_C,
+    y: block.y + yOffset - HALF_C,
+    width: BLOCK_WIDTH / 2,
+    height: BLOCK_HEIGHT,
+  };
+  let blocks = [];
+
+  // update to get from database
+  let skin = 4;
+  let direction = "se";
+  let colour = "pink";
+  let hairstyle = 2;
+  let dimension = (direction == "sw" || direction == "ne" ) ? "b" : "c";
+  let crouch = false;
+
+  if (crouch) {
+    if (direction == "sw") {
+      box.y += HALF_B / 2;
+      box.x -= HALF_B / 2;
+    } else if (direction == "nw") {
+      box.y -= HALF_C / 2;
+      box.x -= HALF_C / 2;
+    } else if (direction == "ne") {
+      box.y -= HALF_B / 2;
+      box.x += HALF_B / 2;
+    } else { // se
+      box.y += HALF_C / 2;
+      box.x += HALF_C / 2;
+    }
+  }
+
+  blocks.push({image: `${STATIC}/player/body/${skin}-${dimension}.png`, ...box});
+  blocks.push({image: `${STATIC}/player/dress/${colour}-${dimension}.png`, ...box});
+  blocks.push({image: `${STATIC}/player/arm/${skin}-${dimension}.png`, ...box});
+
+  if (crouch) {
+    box.y += 6;
+    if (direction == "sw") {
+      box.y += 3;
+      box.x -= 6;
+    } else if (direction == "nw") {
+      box.y -= 3;
+      box.x -= 6;
+    } else if (direction == "ne") {
+      box.y -= 4;
+      box.x += 4;
+    } else { // se
+      box.y += 4;
+      box.x += 4;
+    }
+  }
+
+  blocks.push({image: `${STATIC}/player/head/${skin}.png`, ...box});
+  blocks.push({image: `${STATIC}/player/hair/${colour}-${hairstyle}-${direction}.png`, ...box});
+  if (direction[0] == "s") {
+    blocks.push({image: `${STATIC}/player/eyes/${dimension}.png`, ...box});
+  }
+
+  return blocks;
+}
+
 function noise(room, block) {
   const rand = new Rand(`${room}${block}`, PRNG.xoshiro128ss);
   const prng = ()=>{return rand.next();};
@@ -175,14 +242,19 @@ function generateChunk(roomId, chunkX, chunkY) {
 async function minestate(roomId, screen_width, screen_height) {
   let half_width = Math.round((screen_width - BLOCK_WIDTH) / 2);
   let half_height = Math.round((screen_height - BLOCK_HEIGHT) / 2);
-  let centre = toRenderCoordinates(6, 0, 0, half_width, half_height);
+  let centre = toRenderCoordinates(6, -2, 8, half_width, half_height);
   let blocks = await nextTick(roomId);
   if (!blocks) {
     return loadingState();
   }
   let state = [];
   for (const block of blocks) {
-    let boxes = renderBlock(block, centre.x, centre.y);
+    let boxes;
+    if (block.block == PLAYER) {
+      boxes = renderPlayer(block, centre.x, centre.y);
+    } else {
+      boxes = renderBlock(block, centre.x, centre.y);
+    }
     state = state.concat(boxes)
   }
   return state;
