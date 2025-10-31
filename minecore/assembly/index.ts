@@ -173,7 +173,7 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
   for (let a: i32 = 0; a < LENGTH; a++) {
     let aOffset = (a << 4) + a; // multiply by 17
     for (let b: i32 = 0; b < LENGTH; b++) {
-      let bOffset = (b << 4) + b ;
+      let bOffset = (b << 4) + b;
       let cIndex = aOffset + b + (SQUARE_LENGTH * 2);  // calculate early
       for (let c: i32 = 0; c < LENGTH; c++) {
         let chunkIndex = ((a % 16) * 256) + ((b % 16) * 16) + (c % 16);
@@ -240,7 +240,7 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
         if (!rendered) {  // block is air or hidden on all sides
           chunk[index] = 0;
         } else if (isTranslucent && chunk[index] == WATER) { // set water variant
-          chunk[index] = chunk[index] | (aT << 7) | (bT << 6) | (cT << 5);
+          chunk[index] = chunk[index] | (aT << 6) | (bT << 5) | (cT << 4);
         }
         index += 1;
       }

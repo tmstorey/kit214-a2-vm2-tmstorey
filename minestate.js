@@ -30,7 +30,6 @@ const TICK_RATE = 1000;
 const STATIC = `${process.env.BASE_URL}static`;
 
 const IMAGES = [
-  null,
   `${STATIC}/wood.png`,
   `${STATIC}/cobblestone.png`,
   `${STATIC}/iron.png`,
@@ -41,11 +40,6 @@ const IMAGES = [
   `${STATIC}/leaves.png`,
   `${STATIC}/table.png`,
   `${STATIC}/obsidian.png`,
-  null,
-  null,
-  null,
-  null,
-  null
 ];
 
 let DIRECTION = 0;
@@ -62,10 +56,10 @@ async function tick() {
     let tickResolve = tickResolves.get(roomId);
     if (tickResolve) {
       let chunks = [
+        generateChunk(roomId, 0, 0),
         generateChunk(roomId, 1, 0),
         generateChunk(roomId, 1, 1),
         generateChunk(roomId, 0, 1),
-        generateChunk(roomId, 0, 0),
         generateChunk(roomId, -1, 0),
         generateChunk(roomId, 0, -1),
         generateChunk(roomId, -1, 1),
@@ -110,6 +104,34 @@ async function getRooms() {
   return await promise;
 }
 
+function renderBlock(block, xOffset, yOffset) {
+  let box = {
+    type: "box",
+    x: block.x + xOffset,
+    y: block.y + yOffset,
+    width: BLOCK_WIDTH,
+    height: BLOCK_HEIGHT,
+  };
+  let blocks = [];
+  if (block.block < 11) {
+    blocks.push({
+      image: IMAGES[block.block - 1],
+      ...box,
+    });
+  } else if (block.block == LAVA) {
+    blocks = blocks.concat([
+      {image: `${STATIC}/lava/a.png`, ...box},
+      {image: `${STATIC}/lava/b-6.png`, ...box},
+      {image: `${STATIC}/lava/c-6.png`, ...box},
+    ]);
+  } else if (block.block == WATER) {
+    if (block.variant & 0b100) blocks.push({image: `${STATIC}/water/a.png`, ...box});
+    if (block.variant & 0b010) blocks.push({image: `${STATIC}/water/b-6.png`, ...box});
+    if (block.variant & 0b001) blocks.push({image: `${STATIC}/water/c-6.png`, ...box});
+  }
+  return blocks;
+}
+
 function noise(room, block) {
   const rand = new Rand(`${room}${block}`, PRNG.xoshiro128ss);
   const prng = ()=>{return rand.next();};
@@ -134,7 +156,7 @@ function generateChunk(roomId, chunkX, chunkY) {
           values.push(DIRT);
         } else if (k == height && k >= 8) {
           values.push(GRASS);
-        } else if (k > height && k <= 8) {
+        } else if (k >= height && k < 8) {
           values.push(WATER);
         } else {
           values.push(AIR);
@@ -153,23 +175,15 @@ function generateChunk(roomId, chunkX, chunkY) {
 async function minestate(roomId, screen_width, screen_height) {
   let half_width = Math.round((screen_width - BLOCK_WIDTH) / 2);
   let half_height = Math.round((screen_height - BLOCK_HEIGHT) / 2);
-  let centre = toRenderCoordinates(0, 0, 0, half_width, half_height);
+  let centre = toRenderCoordinates(6, 0, 0, half_width, half_height);
   let blocks = await nextTick(roomId);
   if (!blocks) {
     return loadingState();
   }
   let state = [];
   for (const block of blocks) {
-    let box = {
-      type: "box",
-      x: block.x + centre.x,
-      y: block.y + centre.y,
-      width: BLOCK_WIDTH,
-      height: BLOCK_HEIGHT,
-      image: IMAGES[block.block],
-    };
-    state.push(box);
-    // push character when x and y equal
+    let boxes = renderBlock(block, centre.x, centre.y);
+    state = state.concat(boxes)
   }
   return state;
 }
