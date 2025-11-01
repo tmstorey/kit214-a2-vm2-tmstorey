@@ -190,6 +190,23 @@ async function getChunks(roomId, x, y) {
   return await promise;
 }
 
+async function updateChunk(roomId, encodedChunk) {
+  let x = encodedChunk.x;
+  let y = encodedChunk.y;
+  let b64 = buff64.typedArrayToBase64(encodedChunk.chunk);
+  let query = 'UPDATE chunks SET chunk = ? WHERE room_id = ? AND x = ? AND y = ?';
+  let promise = new Promise((resolve, reject) => {
+    con.query(query, [b64.data, roomId, x, y], (err, result)=>{
+      if (err){
+        reject({code: 500, error: "Internal server error", source: err});
+      } else {
+        resolve(result);
+      }
+    });
+  });
+  return await promise;
+}
+
 async function initializePlayer(row, chunk) {
   let promise = new Promise((resolve, reject) => {
     let rand = new Rand(`${row.room_id}-${row.player_name}`, PRNG.xoshiro128ss);
