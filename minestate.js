@@ -456,19 +456,19 @@ async function minestate(roomId, screen_width, screen_height, dark = false) {
         y += 72; 
       } else {
         y -= 144;
-        let direction = ((playerState.direction - data.direction) + 8) % 4;
+        let direction = ((playerState.direction + data.direction) + 4) % 4;
         if (direction == 0) { //se
-          x -= 48;
-          y -= 48;
-        } else if (direction == 1) { //sw
-          x += 72;
-          y -= 36;
-        } else if (direction == 2) { //nw
           x += 48;
           y += 48;
-        } else { //ne
+        } else if (direction == 1) { //sw
           x -= 72;
           y += 36;
+        } else if (direction == 2) { //nw
+          x -= 48;
+          y -= 48;
+        } else { //ne
+          x += 72;
+          y -= 36;
         }
         for (let i = 1; i < playerState.cursor; i++) {
           y += 72;

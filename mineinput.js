@@ -24,35 +24,48 @@ async function getInput(roomId, playerName) {
   let input = [
     {
       "text": "Up",
-      "iconUrl": ""
+      "iconUrl": "",
+      "key": "w",
     },
     {
       "text": "Left",
-      "iconUrl": ""
+      "iconUrl": "",
+      "key": "a",
     },
     {
       "text": "Down",
-      "iconUrl": ""
+      "iconUrl": "",
+      "key": "s",
     },
     {
       "text": "Right",
-      "iconUrl": ""
+      "iconUrl": "",
+      "key": "d",
     },
     {
       "text": "Move cursor up",
-      "iconUrl": ""
+      "iconUrl": "",
+      "key": "`",
     },
     {
       "text": "Move cursor down",
-      "iconUrl": ""
+      "iconUrl": "",
+      "key": "Tab",
+    },
+    {
+      "text": "Cobblestone",
+      "iconUrl": "",
+      "key": "2",
     },
     {
       "text": `${crouchMode} mode`,
-      "iconUrl": ""
+      "iconUrl": "",
+      "key": "Shift",
     },
     {
       "text": "Rotate screen",
-      "iconUrl": ""
+      "iconUrl": "",
+      "key": "r",
     },
     {
       "text": "Change hairstyle",
@@ -64,10 +77,6 @@ async function getInput(roomId, playerName) {
     },
     {
       "text": "Change skin tone",
-      "iconUrl": ""
-    },
-    {
-      "text": "Cobblestone",
       "iconUrl": ""
     },
     /*
