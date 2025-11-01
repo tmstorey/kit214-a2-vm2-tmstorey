@@ -1,6 +1,7 @@
 
 import Rand, { PRNG } from 'rand-seed';
 import { createNoise2D } from 'simplex-noise';
+import * as buff64 from 'buff64';
 import dbconn from './dbconn.js';
 import { loadingState } from './util.js';
 import { encodeChunk, findLand, render, toRenderCoordinates } from "./minecore/build/release.js";
@@ -25,7 +26,7 @@ const PLAYER = 15;
 const BLOCK_WIDTH = 120;
 const BLOCK_HEIGHT = 156;
 
-const TICK_RATE = 100;
+const TICK_RATE = 250;
 
 const STATIC = `${process.env.BASE_URL}static`;
 
@@ -62,27 +63,17 @@ async function tick() {
     let tickResolve = tickResolves.get(roomId);
     if (tickResolve) {
       let roomState = JSON.parse(room.state);
-      let chunks = [
-        generateChunk(roomId, 0, 0),
-        generateChunk(roomId, 1, 0),
-        generateChunk(roomId, 1, 1),
-        generateChunk(roomId, 0, 1),
-        generateChunk(roomId, -1, 0),
-        generateChunk(roomId, 0, -1),
-        generateChunk(roomId, -1, 1),
-        generateChunk(roomId, 1, -1),
-        generateChunk(roomId, -1, -1),
-      ];
+      let chunks = await getChunks(roomId, 10, 10);
       let playerRows = await getPlayers(roomId);
       let players = [];
       let index = 0;
       for (let row of playerRows) {
         let playerState = JSON.parse(row.state);
-        if (!(playerState.initialized)) {
-          row = await initializePlayer(row, chunks[0]);
-          playerState = JSON.parse(row.state);
-        }
         if (row.active) {
+          if (!(playerState.initialized)) {
+            row = await initializePlayer(row, chunks[4]);
+            playerState = JSON.parse(row.state);
+          }
           let player = {
             x: playerState.x,
             y: playerState.y,
@@ -90,6 +81,8 @@ async function tick() {
             id: index
           };
           players.push(player);
+          let playerChunks = await getChunks(roomId, Math.floor(playerState.x / 16), Math.floor(playerState.y / 16));
+          chunks = chunks.concat(playerChunks);
           index += 1;
         }
       }
@@ -156,6 +149,47 @@ async function getPlayers(roomId) {
   return await promise;
 }
 
+async function getChunks(roomId, x, y) {
+  let lowX = x - 1;
+  let highX = x + 1;
+  let lowY = y - 1;
+  let highY = y + 1;
+  let promise = new Promise((resolve, reject) => {
+    let query = 'SELECT * FROM chunks WHERE room_id = ? AND x >= ? AND x <= ? AND y >= ? AND y <= ?';
+    con.query(query, [roomId, lowX, highX, lowY, highY], (err, rows) => {
+      if (err){
+        reject({code: 500, error: "Internal server error", source: err});
+      } else {
+        let chunks = [];
+        for (let i = -1; i <= 1; i++) {
+          for (let j = -1; j <= 1; j++) {
+            let chunk = null;
+            let chunkX = x + i;
+            let chunkY = y + j;
+            for (const row of rows) {
+              if (row.x == chunkX && row.y == chunkY) {
+                row.chunk = buff64.base64ToTypedArray(row.chunk, "uint16");
+                chunk = row;
+              }
+            }
+            if (!chunk) {
+              chunk = generateChunk(roomId, chunkX, chunkY);
+              let query = 'INSERT INTO chunks (room_id, x, y, chunk) VALUES (?, ?, ?, ?)';
+              let b64 = buff64.typedArrayToBase64(chunk.chunk);
+              con.query(query, [roomId, chunkX, chunkY, b64.data], (err, rows)=>{
+                //console.log(err, rows);
+              });
+            }
+            chunks.push(chunk);
+          }
+        }
+        resolve(chunks);
+      }
+    });
+  });
+  return await promise;
+}
+
 async function initializePlayer(row, chunk) {
   let promise = new Promise((resolve, reject) => {
     let rand = new Rand(`${row.room_id}-${row.player_name}`, PRNG.xoshiro128ss);
@@ -171,8 +205,8 @@ async function initializePlayer(row, chunk) {
     state["initialized"] = true;
 
     let land = findLand(chunk);
-    state["x"] = land.x;
-    state["y"] = land.y;
+    state["x"] = land.x + (chunk.x * 16);
+    state["y"] = land.y + (chunk.y * 16);
     state["z"] = land.z;
 
     let query = 'UPDATE players SET state = ? WHERE (room_id = ?) AND (id = ?)';
@@ -344,8 +378,10 @@ async function minestate(roomId, screen_width, screen_height, dark = false) {
   }
   let state = [];
   let screens = [];
+  let activePlayers = [];
   for (const player of data.players) {
     if (!player.active) continue;
+    activePlayers.push(player);
     let state = JSON.parse(player.state);
     let x;
     let y;
@@ -365,7 +401,7 @@ async function minestate(roomId, screen_width, screen_height, dark = false) {
     screens.push({x: x, y: y, z: state.z});
   }
   if (screens.length == 0) {
-    screens.push({x: 0, y: 0, z: 9});
+    screens.push({x: 180, y: 180, z: 9});
   }
   let screenIndex = 0;
   for (const screen of screens) {
@@ -393,7 +429,7 @@ async function minestate(roomId, screen_width, screen_height, dark = false) {
     for (const block of data.blocks) {
       let boxes;
       if (block.block == PLAYER) {
-        let player = data.players[block.variant];
+        let player = activePlayers[block.variant];
         boxes = renderPlayer(block, player, offsetX, offsetY, data.direction);
       } else {
         boxes = renderBlock(block, offsetX, offsetY);
@@ -423,4 +459,7 @@ async function minestate(roomId, screen_width, screen_height, dark = false) {
   return state;
 }
 
-export { minestate, nextTick, getRooms, TICK_RATE };
+export {
+  minestate, nextTick, getRooms, TICK_RATE,
+  XPOS_YPOS, YPOS_XNEG, XNEG_YNEG, YNEG_XPOS
+};
