@@ -14,12 +14,12 @@ const STONE = 5;
 const DIRT = 6;
 const GRASS = 7;
 const LEAVES = 8;
-const TABLE = 9;
+//const TABLE = 9;
 const OBSIDIAN = 10;
 const LAVA = 11;
-const LAVA_FLOWING = 12;
+//const LAVA_FLOWING = 12;
 const WATER = 13;
-const WATER_FLOWING = 14;
+//const WATER_FLOWING = 14;
 const PLAYER = 15;
 
 const BLOCK_WIDTH = 120;
@@ -42,7 +42,13 @@ const IMAGES = [
   `${STATIC}/obsidian.png`,
 ];
 
-let DIRECTION = 0;
+const XPOS_YPOS = 0;
+const YPOS_XNEG = 1;
+const XNEG_YNEG = 2;
+const YNEG_XPOS = 3;
+
+const LIGHT_BG = "#f8f9fa";
+const DARK_BG = "#1a1c18";
 
 let con = dbconn("mineblock");
 
@@ -55,6 +61,7 @@ async function tick() {
     let roomId = room.id;
     let tickResolve = tickResolves.get(roomId);
     if (tickResolve) {
+      let roomState = JSON.parse(room.state);
       let chunks = [
         generateChunk(roomId, 0, 0),
         generateChunk(roomId, 1, 0),
@@ -70,16 +77,16 @@ async function tick() {
       let players = [];
       let index = 0;
       for (let row of playerRows) {
-        let state = JSON.parse(row.state);
-        if (!(state.initialized)) {
+        let playerState = JSON.parse(row.state);
+        if (!(playerState.initialized)) {
           row = await initializePlayer(row, chunks[0]);
-          state = JSON.parse(row.state);
+          playerState = JSON.parse(row.state);
         }
         if (row.active) {
           let player = {
-            x: state.x,
-            y: state.y,
-            z: state.z,
+            x: playerState.x,
+            y: playerState.y,
+            z: playerState.z,
             id: index
           };
           players.push(player);
@@ -87,9 +94,9 @@ async function tick() {
         }
       }
       // run update function
-      //DIRECTION = (DIRECTION + 1) % 4;
-      let state = render(chunks, players, 0, 0, DIRECTION);
-      tickResolve({blocks: state, players: playerRows});
+      let direction = roomState.direction ? roomState.direction : 0;
+      let state = render(chunks, players, 0, 0, direction);
+      tickResolve({blocks: state, players: playerRows, direction: direction});
       tickPromises.delete(roomId);
       tickResolves.delete(roomId);
     }
@@ -110,16 +117,27 @@ async function nextTick(roomId) {
   return tickPromise;
 }
 
-async function getRooms() {
+async function getRooms(roomId = null) {
   let promise = new Promise((resolve, reject) => {
     let query = 'SELECT * FROM rooms';
-    con.query(query, (err, rows) => {
-      if (err){
-        reject({code: 500, error: "Internal server error", source: err});
-      } else {
-        resolve(rows);
-      }
-    });
+    if (roomId) {
+      query += ' WHERE id = ?';
+      con.query(query, [roomId], (err, rows) => {
+        if (err){
+          reject({code: 500, error: "Internal server error", source: err});
+        } else {
+          resolve(rows);
+        }
+      });
+    } else {
+      con.query(query, (err, rows) => {
+        if (err){
+          reject({code: 500, error: "Internal server error", source: err});
+        } else {
+          resolve(rows);
+        }
+      });
+    }
   });
   return await promise;
 }
@@ -208,7 +226,7 @@ function renderBlock(block, xOffset, yOffset) {
 function renderPlayer(block, player, xOffset, yOffset) {
   const HALF_B = 36;
   const HALF_C = 24;
-  const directions = ["sw", "nw", "ne", "se"];
+  const directions = ["se", "sw", "nw", "ne"];
   const colours = ["brown", "cyan", "green", "orange", "pink", "purple"];
 
   let box = {
@@ -315,26 +333,94 @@ function generateChunk(roomId, chunkX, chunkY) {
   return encoded;
 }
 
-async function minestate(roomId, screen_width, screen_height) {
-  let half_width = Math.round((screen_width - BLOCK_WIDTH) / 2);
-  let half_height = Math.round((screen_height - BLOCK_HEIGHT) / 2);
-  let centre = toRenderCoordinates(0, 7, 9, half_width, half_height);
+async function minestate(roomId, screen_width, screen_height, dark = false) {
+  let half_width = Math.round(screen_width / 2);
+  let half_height = Math.round(screen_height / 2);
+  let wider = half_width > half_height;
   let data = await nextTick(roomId);
-  if (!data) {
+  if (!data || (screen_width == 800 && screen_height == 600)) {
     return loadingState();
   }
   let state = [];
-  for (const block of data.blocks) {
-    let boxes;
-    if (block.block == PLAYER) {
-      let player = data.players[block.variant];
-      boxes = renderPlayer(block, player, centre.x, centre.y);
-    } else {
-      boxes = renderBlock(block, centre.x, centre.y);
+  let screens = [];
+  for (const player of data.players) {
+    if (!player.active) continue;
+    let state = JSON.parse(player.state);
+    let x;
+    let y;
+    if (data.direction == YPOS_XNEG) {
+      x = state.y;
+      y = 16 - state.x;
+    } else if (data.direction == XNEG_YNEG) {
+      x = 16 - state.x;
+      y = 16 - state.y;
+    } else if (data.direction == YNEG_XPOS) {
+      x = 16 - state.y;
+      y = state.x;
+    } else {  // XPOS_YPOS
+      x = state.x;
+      y = state.y;
     }
-    state = state.concat(boxes)
+    screens.push({x: x, y: y, z: state.z});
+  }
+  if (screens.length == 0) {
+    screens.push({x: 0, y: 0, z: 9});
+  }
+  let screenIndex = 0;
+  for (const screen of screens) {
+    if (screenIndex >= 2) continue;
+    let lowX = 0;
+    let highX = screen_width;
+    let lowY = 0;
+    let highY = screen_height;
+    let centerX = half_width;
+    let centerY = half_height;
+    if (screens.length >= 2) {
+      if (wider) {
+        lowX = screenIndex * (half_width + BLOCK_WIDTH / 2);
+        highX = lowX + half_width - BLOCK_WIDTH / 2;
+        centerX = (half_width / 2) + (half_width * screenIndex);
+      } else {
+        lowY = screenIndex * (half_height + (BLOCK_HEIGHT * 2) / 3);
+        highY = lowY + half_height - BLOCK_HEIGHT / 2;
+        centerY = (half_height / 2) + (half_height * screenIndex);
+      }
+    }
+    let renderCentre = toRenderCoordinates(screen.z, screen.x, screen.y, 0, 0);
+    let offsetX = (centerX - renderCentre.x) - BLOCK_WIDTH / 2;
+    let offsetY = (centerY - renderCentre.y) - BLOCK_HEIGHT / 2;
+    for (const block of data.blocks) {
+      let boxes;
+      if (block.block == PLAYER) {
+        let player = data.players[block.variant];
+        console.log(player);
+        boxes = renderPlayer(block, player, offsetX, offsetY);
+      } else {
+        boxes = renderBlock(block, offsetX, offsetY);
+      }
+      for (const box of boxes) {
+        if (
+          (box.x + BLOCK_WIDTH) > lowX
+          && box.x < highX
+          && (box.y + BLOCK_HEIGHT) > lowY
+          && box.y < highY
+        ) state.push(box);
+      }
+    }
+    screenIndex += 1;
+  }
+  if (screens.length >= 2) {
+    let box = {
+      type: "box",
+      x: wider ? half_width - (BLOCK_WIDTH / 2) : 0,
+      y: wider ?  0 : half_height - ((BLOCK_HEIGHT * 1) / 3),
+      width: wider ? BLOCK_WIDTH : screen_width,
+      height: wider ? screen_height : (BLOCK_HEIGHT * 2) / 3,
+      color: dark ? DARK_BG : LIGHT_BG,
+    };
+    state.push(box);
   }
   return state;
 }
 
-export { minestate, TICK_RATE };
+export { minestate, nextTick, getRooms, TICK_RATE };

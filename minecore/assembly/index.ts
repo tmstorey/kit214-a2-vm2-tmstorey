@@ -256,7 +256,7 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
   return chunk;
 }
 
-function renderChunk(chunk: Uint8Array, players: Array<Player>, x: i32, y: i32): Array<RenderBlock> {
+function renderChunk(chunk: Uint8Array, x: i32, y: i32): Array<RenderBlock> {
   let rendered: Array<RenderBlock> = new Array<RenderBlock>(0);
   let index: i32 = 0;
   for (let a: i32 = 0; a < 16; a++) {
@@ -270,16 +270,6 @@ function renderChunk(chunk: Uint8Array, players: Array<Player>, x: i32, y: i32):
           block.block = chunk[index] & 0xf;
           block.variant = chunk[index] >> 4;
           rendered.push(block);
-        }
-        for (let p = 0; p < players.length; p++) {
-          if (players[p].x == b && players[p].y == c && players[p].z == a) {
-            let player = new RenderBlock();
-            player.x = coordinates.x;
-            player.y = coordinates.y;
-            player.block = PLAYER;
-            player.variant = players[p].id;
-            rendered.push(player);
-          }
         }
         index += 1;
       }
@@ -310,6 +300,20 @@ export function render(chunks: Array<EncodedChunk>, players: Array<Player>, x: i
   for (let i: i32 = 0; i < chunks.length; i++) {
     let id = chunkId(chunks[i].x, chunks[i].y);
     let chunk = decodeChunk(chunks[i]);
+    for (let p = 0; p < players.length; p++) {
+      if (
+        (players[p].x / 16) == chunks[i].x &&
+        (players[p].y / 16) == chunks[i].y
+      ) {
+        let x = players[p].x;
+        let y = players[p].y;
+        let z = players[p].z;
+        let playerBlock = (players[p].id << 4) | 0xf;
+
+        let chunkIndex = ((z % 16) * 256) + ((x % 16) * 16) + (y % 16);
+        chunk[chunkIndex] = playerBlock;
+      }
+    }
     chunk = directionalise(chunk, direction);
     chunkMap.set(id, chunk);
   }
@@ -350,23 +354,8 @@ export function render(chunks: Array<EncodedChunk>, players: Array<Player>, x: i
     let cChunk = chunkMap.has(cId)? chunkMap.get(cId) : EMPTY_CHUNK;
     let coordinates = toRenderCoordinates(0, b, c, x, y);
 
-    let chunkPlayers = new Array<Player>();
-    for (let p = 0; p < players.length; p++) {
-      if (
-        (players[p].x / 16) == chunks[i].x &&
-        (players[p].y / 16) == chunks[i].y
-      ) {
-        let player = new Player();
-        player.x = players[p].x % 16;
-        player.y = players[p].y % 16;
-        player.z = players[p].z;
-        player.id = players[p].id;
-        chunkPlayers.push(player);
-      }
-    }
-
     let chunk = visibility(chunkMap.get(id), bChunk, cChunk);
-    blocks = blocks.concat(renderChunk(chunk, chunkPlayers, coordinates.x, coordinates.y));
+    blocks = blocks.concat(renderChunk(chunk, coordinates.x, coordinates.y));
   }
 
   return blocks;
@@ -378,7 +367,7 @@ export function findLand(eChunk: EncodedChunk): Vec3 {
   let chunk = decodeChunk(eChunk);
   for (let x: i32 = 0; x < 16; x++) {
     for (let y: i32 = 0; y < 16; y++) {
-      for (let z: i32 = 15; z >= 9; z--) {
+      for (let z: i32 = 15; z >= 8; z--) {
         let chunkIndex = ((z % 16) * 256) + ((x % 16) * 16) + (y % 16);
         let block = chunk[chunkIndex];
         if (block == LEAVES || block == WOOD) break;

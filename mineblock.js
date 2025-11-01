@@ -3,6 +3,7 @@ import express from 'express';
 import dbconn from './dbconn.js';
 import { randomId } from './util.js';
 import { minestate, TICK_RATE } from './minestate.js';
+import { getInput, receiveInput } from './mineinput.js';
 
 let con = dbconn("mineblock");
 
@@ -163,17 +164,23 @@ async function state(req, res) {
 };
 
 async function input(req, res) {
-  let input = [
-    {
-      "text": "test input",
-      "iconUrl": ""
-    }
-  ];
+  let input = await getInput(req.params.id, req.query["name"]);
   res.json(input);
 };
 
 function postInput(req, res) {
-  res.status(501).send({ "error": "not implemented" });
+  try {
+    let response = receiveInput(req.params.id, req.body["name"], req.body["input"]);
+    let code = response.code ? response.code : 201;
+    res.status(code).send({});
+  } catch (error) {
+    if (error["code"] && error["error"]) {
+      res.status(error["code"]).send({ "error": error["error"]});
+    } else {
+      res.status(500).send({ "error": "Internal server error" });
+    }
+    return;
+  }
 };
 
 
