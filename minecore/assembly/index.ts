@@ -244,7 +244,7 @@ function visibility(chunk: Uint8Array, bChunk: Uint8Array, cChunk: Uint8Array): 
         let cT = (translucent[cIndex] >> c) & 1;
         let isTranslucent = aT | bT | cT;
         let rendered = isSolid | isTranslucent;
-        if (!rendered) {  // block is air or hidden on all sides
+        if (!rendered && chunk[index] != PLAYER) {  // block is air or hidden on all sides
           chunk[index] = AIR;
         } else if (isTranslucent && chunk[index] == WATER) { // set water variant
           chunk[index] = chunk[index] | (aT << 6) | (bT << 5) | (cT << 4);

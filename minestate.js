@@ -482,6 +482,19 @@ async function minestate(roomId, screen_width, screen_height, dark = false) {
         height: BLOCK_HEIGHT,
         image: `${STATIC}/cursor.png`
       };
+      const colours = ["#452100", "#00b5a0", "#012501", "#d0481b", "#d41c5e", "#5a0a9c", ];
+      let text = {
+        type: "text",
+        x: cursor.block.x + xOffset - 6,
+        y: cursor.block.y + yOffset - 48,
+        width: BLOCK_WIDTH,
+        height: 20,
+        textColor: colours[playerState.colour],
+        fontSize: 16,
+        textAlign: "center",
+        text: cursor.player.player_name,
+      };
+      state.push(text);
       state.push(box);
     }
     screenIndex += 1;
