@@ -3,6 +3,7 @@ import express from 'express';
 import dbconn from './dbconn.js';
 import { randomId } from './util.js';
 import { minestate, TICK_RATE } from './minestate.js';
+import { getInput, receiveInput } from './mineinput.js';
 
 let con = dbconn("mineblock");
 
@@ -115,7 +116,9 @@ function postPlayer(req, res) {
         if (row["active"]) playerCount += 1;
         if (row["player_name"] == name) existingPlayer = true;
       }
-      if (playerCount >= 2) {
+      if (rows.length >= 100) {
+        res.status(409).send({ "error": "Maximum 100 total players"});
+      } else if (playerCount >= 2) {
         res.status(409).send({ "error": "Maximum two active players"});
       } else if (existingPlayer) {
         let query = 'UPDATE players SET active = 1 WHERE (room_id = ?) AND (player_name = ?)';
@@ -128,7 +131,7 @@ function postPlayer(req, res) {
         });
       } else {
         let query = 'INSERT INTO players (room_id, player_name, active, state) VALUES (?, ?, ?, ?)';
-        con.query(query, [roomId, name, 1, "{}"], (err, result) => {
+        con.query(query, [roomId, name, 1, '{"initialized": false}'], (err, result) => {
           if (err) {
             res.status(500).send({ "error": "Error adding player"});
           } else {
@@ -161,17 +164,23 @@ async function state(req, res) {
 };
 
 async function input(req, res) {
-  let input = [
-    {
-      "text": "test input",
-      "iconUrl": ""
-    }
-  ];
+  let input = await getInput(req.params.id, req.query["name"]);
   res.json(input);
 };
 
 function postInput(req, res) {
-  res.status(501).send({ "error": "not implemented" });
+  try {
+    let response = receiveInput(req.params.id, req.body["name"], req.body["input"]);
+    let code = response.code ? response.code : 201;
+    res.status(code).send({});
+  } catch (error) {
+    if (error["code"] && error["error"]) {
+      res.status(error["code"]).send({ "error": error["error"]});
+    } else {
+      res.status(500).send({ "error": "Internal server error" });
+    }
+    return;
+  }
 };
 
 
