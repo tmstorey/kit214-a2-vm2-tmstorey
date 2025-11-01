@@ -25,7 +25,7 @@ const PLAYER = 15;
 const BLOCK_WIDTH = 120;
 const BLOCK_HEIGHT = 156;
 
-const TICK_RATE = 1000;
+const TICK_RATE = 100;
 
 const STATIC = `${process.env.BASE_URL}static`;
 
@@ -223,7 +223,7 @@ function renderBlock(block, xOffset, yOffset) {
   return blocks;
 }
 
-function renderPlayer(block, player, xOffset, yOffset) {
+function renderPlayer(block, player, xOffset, yOffset, roomDirection) {
   const HALF_B = 36;
   const HALF_C = 24;
   const directions = ["se", "sw", "nw", "ne"];
@@ -241,10 +241,11 @@ function renderPlayer(block, player, xOffset, yOffset) {
   let state = JSON.parse(player.state);
 
   let skin = state.skin;
-  let direction = directions[state.direction];
+  let directionIndex = (state.direction + roomDirection) % 4
+  let direction = directions[directionIndex];
   let hairstyle = state.hairstyle;
   let colour = colours[state.colour];
-  let dimension = (state.direction % 2) ? "b" : "c";
+  let dimension = (directionIndex % 2) ? "b" : "c";
   let crouch = state.crouch;
 
   if (crouch) {
@@ -393,8 +394,7 @@ async function minestate(roomId, screen_width, screen_height, dark = false) {
       let boxes;
       if (block.block == PLAYER) {
         let player = data.players[block.variant];
-        console.log(player);
-        boxes = renderPlayer(block, player, offsetX, offsetY);
+        boxes = renderPlayer(block, player, offsetX, offsetY, data.direction);
       } else {
         boxes = renderBlock(block, offsetX, offsetY);
       }
