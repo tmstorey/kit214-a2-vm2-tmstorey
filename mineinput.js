@@ -39,6 +39,14 @@ async function getInput(roomId, playerName) {
       "iconUrl": ""
     },
     {
+      "text": "Move cursor up",
+      "iconUrl": ""
+    },
+    {
+      "text": "Move cursor down",
+      "iconUrl": ""
+    },
+    {
       "text": `${crouchMode} mode`,
       "iconUrl": ""
     },
@@ -58,6 +66,32 @@ async function getInput(roomId, playerName) {
       "text": "Change skin tone",
       "iconUrl": ""
     },
+    {
+      "text": "Cobblestone",
+      "iconUrl": ""
+    },
+    /*
+    {
+      "text": "Pickaxe",
+      "iconUrl": ""
+    },
+    {
+      "text": "Sword",
+      "iconUrl": ""
+    },
+    {
+      "text": "Shield",
+      "iconUrl": ""
+    },
+    {
+      "text": "Dirt",
+      "iconUrl": ""
+    },
+    {
+      "text": "Obsidian",
+      "iconUrl": ""
+    },
+    */
   ];
   return input;
 }
@@ -82,6 +116,12 @@ async function receiveInput(roomId, playerName, input) {
   }
   if (input == "Right") {
     return movePlayer(roomId, player.id, player.state, RIGHT);
+  }
+  if (input == "Move cursor up") {
+    return moveCursor(player.id, player.state, -1);
+  }
+  if (input == "Move cursor down") {
+    return moveCursor(player.id, player.state, 1);
   }
   if (input == "Precise mode" || input == "Fast mode") {
     return toggleCrouchMode(player.id, player.state);
@@ -125,6 +165,22 @@ async function movePlayer(roomId, playerId, playerState, direction) {
   }
   state.x = Math.max(state.x, 0);
   state.y = Math.max(state.y, 0);
+  let promise = new Promise((resolve, reject) => {
+    let query = 'UPDATE players SET state = ? WHERE id = ?';
+    con.query(query, [JSON.stringify(state), playerId], (err, result) => {
+      if (err){
+        reject({code: 500, error: "Internal server error", source: err});
+      } else {
+        resolve({code: 201});
+      }
+    });
+  });
+  return await promise;
+}
+
+async function moveCursor(playerId, playerState, n) {
+  let state = JSON.parse(playerState);
+  state.cursor = ((state.cursor + n) + 6) % 6;
   let promise = new Promise((resolve, reject) => {
     let query = 'UPDATE players SET state = ? WHERE id = ?';
     con.query(query, [JSON.stringify(state), playerId], (err, result) => {

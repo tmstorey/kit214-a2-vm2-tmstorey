@@ -202,6 +202,7 @@ async function initializePlayer(row, chunk) {
     state["direction"] = 0;
     state["crouch"] = false;
     state["inventory"] = [];
+    state["cursor"] = 2;
     state["initialized"] = true;
 
     let land = findLand(chunk);
@@ -424,15 +425,17 @@ async function minestate(roomId, screen_width, screen_height, dark = false) {
       }
     }
     let renderCentre = toRenderCoordinates(screen.z, screen.x, screen.y, 0, 0);
-    let offsetX = (centerX - renderCentre.x) - BLOCK_WIDTH / 2;
-    let offsetY = (centerY - renderCentre.y) - BLOCK_HEIGHT / 2;
+    let xOffset = (centerX - renderCentre.x) - BLOCK_WIDTH / 2;
+    let yOffset = (centerY - renderCentre.y) - BLOCK_HEIGHT / 2;
+    let cursors = [];
     for (const block of data.blocks) {
       let boxes;
       if (block.block == PLAYER) {
         let player = activePlayers[block.variant];
-        boxes = renderPlayer(block, player, offsetX, offsetY, data.direction);
+        boxes = renderPlayer(block, player, xOffset, yOffset, data.direction);
+        cursors.push({block: block, player: player});
       } else {
-        boxes = renderBlock(block, offsetX, offsetY);
+        boxes = renderBlock(block, xOffset, yOffset);
       }
       for (const box of boxes) {
         if (
@@ -442,6 +445,44 @@ async function minestate(roomId, screen_width, screen_height, dark = false) {
           && box.y < highY
         ) state.push(box);
       }
+    }
+    for (const cursor of cursors) {
+      let playerState = JSON.parse(cursor.player.state);
+      let x = cursor.block.x;
+      let y = cursor.block.y;
+      if (playerState.cursor == 0) {
+        y -= 144;
+      } else if (playerState.cursor == 5) {
+        y += 72; 
+      } else {
+        y -= 144;
+        let direction = ((playerState.direction - data.direction) + 8) % 4;
+        if (direction == 0) { //se
+          x -= 48;
+          y -= 48;
+        } else if (direction == 1) { //sw
+          x += 72;
+          y -= 36;
+        } else if (direction == 2) { //nw
+          x += 48;
+          y += 48;
+        } else { //ne
+          x -= 72;
+          y += 36;
+        }
+        for (let i = 1; i < playerState.cursor; i++) {
+          y += 72;
+        }
+      }
+      let box = {
+        type: "box",
+        x: x + xOffset,
+        y: y + yOffset,
+        width: BLOCK_WIDTH,
+        height: BLOCK_HEIGHT,
+        image: `${STATIC}/cursor.png`
+      };
+      state.push(box);
     }
     screenIndex += 1;
   }
