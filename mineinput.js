@@ -230,7 +230,7 @@ async function setCursorBlock(roomId, playerId, playerState, block) {
   let chunkY = Math.floor(coord.y / 16);
   let chunks = await getChunks(roomId, chunkX, chunkY);
   let cursorBlocks = getCursorBlocks(chunks, state.x, state.y, state.z, state.direction);
-  if (block != AIR && state.cursor == 5 && cursorBlocks[0] == AIR) { // placing below player
+  if (block != AIR && state.cursor == 5 && cursorBlocks[0] == AIR && state.z < 14) { // placing below player
     coord.z += 1;
   } else if (block != AIR && cursorBlocks[state.cursor] != AIR) return;
   let decoded = null;
