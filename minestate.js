@@ -63,7 +63,8 @@ async function tick() {
     let tickResolve = tickResolves.get(roomId);
     if (tickResolve) {
       let roomState = JSON.parse(room.state);
-      let chunks = await getChunks(roomId, 10, 10);
+      let chunks = [];
+      let initialChunks = await getChunks(roomId, 10, 10);
       let playerRows = await getPlayers(roomId);
       let players = [];
       let index = 0;
@@ -71,7 +72,7 @@ async function tick() {
         let playerState = JSON.parse(row.state);
         if (row.active) {
           if (!(playerState.initialized)) {
-            row = await initializePlayer(row, chunks[4]);
+            row = await initializePlayer(row, initialChunks[4]);
             playerState = JSON.parse(row.state);
           }
           let player = {
@@ -85,6 +86,9 @@ async function tick() {
           chunks = chunks.concat(playerChunks);
           index += 1;
         }
+      }
+      if (players.length == 0) {
+        chunks = chunks.concat(initialChunks);
       }
       // run update function
       let direction = roomState.direction ? roomState.direction : 0;
