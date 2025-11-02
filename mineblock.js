@@ -41,11 +41,13 @@ function room(req, res) {
       let room_id = row["id"];
       let player_name = row["player_name"];
       let active = row["active"];
-      if (rooms[room_id] && active) {
-        rooms[room_id]["players"].push(player_name);
+      if (rooms[room_id]) {
+        if (active == 1) {
+          rooms[room_id]["players"].push(player_name);
+        }
       } else {
         let room = { id: room_id, gameId: "mineblock", players: [] };
-        if (player_name && active) {
+        if (player_name && active == 1) {
           room["players"].push(player_name);
         }
         rooms[room_id] = room;
