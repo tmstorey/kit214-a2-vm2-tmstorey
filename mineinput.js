@@ -1,6 +1,6 @@
 
 import dbconn from './dbconn.js';
-import { getRooms, getChunks, nextTick, updateChunk, AIR, COBBLESTONE, DIRT, OBSIDIAN } from './minestate.js';
+import { getRooms, getChunks, nextTick, updateChunk, AIR, COBBLESTONE, DIRT, OBSIDIAN, WOOD } from './minestate.js';
 import { decodeChunk, encodeChunk } from "./minecore/build/release.js";
 
 let con = dbconn("mineblock");
@@ -64,14 +64,19 @@ async function getInput(roomId, playerName) {
       "key": "1",
     },
     {
-      "text": "Cobblestone",
+      "text": "Wood",
       "iconUrl": "",
       "key": "2",
     },
     {
-      "text": "Obsidian",
+      "text": "Cobblestone",
       "iconUrl": "",
       "key": "3",
+    },
+    {
+      "text": "Obsidian",
+      "iconUrl": "",
+      "key": "4",
     },
     {
       "text": `${crouchMode} mode`,
@@ -117,7 +122,7 @@ async function receiveInput(roomId, playerName, input) {
   let data = await nextTick(roomId);
   let player = {};
   for (const row of data.players) {
-    if (playerName == row.player_name) {
+    if (playerName == row.player_name && roomId == row.room_id) {
       player = row;
       break;
     }
@@ -152,6 +157,9 @@ async function receiveInput(roomId, playerName, input) {
   if (input == "Obsidian") {
     return setCursorBlock(roomId, player.id, player.state, OBSIDIAN);
   }
+  if (input == "Wood") {
+    return setCursorBlock(roomId, player.id, player.state, WOOD);
+  }
   if (input == "Precise mode" || input == "Fast mode") {
     return toggleCrouchMode(player.id, player.state);
   }
@@ -167,7 +175,7 @@ async function receiveInput(roomId, playerName, input) {
   if (input == "Change skin tone") {
     return skinTone(player.id, player.state);
   }
-  return {code: 201};
+  return {code: 201, message: null};
 }
 
 function cursorBlockCoordinates(playerX, playerY, playerZ, direction) {
@@ -278,20 +286,20 @@ async function movePlayer(roomId, playerId, playerState, direction) {
   let chunkY = Math.floor(state.y / 16);
   let chunks = await getChunks(roomId, chunkX, chunkY);
   let cursorBlocks = getCursorBlocks(chunks, state.x, state.y, state.z, moveDirection);
-  let z = NaN;
-  for (let i = 2; i <= 4; i++) {
-    let aboveBlock = cursorBlocks[i - 1];
-    let block = cursorBlocks[i];
-    let belowBlock = cursorBlocks[i + 1];
-    if (i == 4) belowBlock = cursorBlocks[6]; // the secret extra block from before
-    if (belowBlock < 11 && belowBlock != AIR && block == AIR && aboveBlock == AIR) {
-      z = 3 - i;
-      break;
-    }
-  }
   if (state.direction != moveDirection) {
     state.direction = moveDirection;
   } else {
+    let z = NaN;
+    for (let i = 2; i <= 4; i++) {
+      let aboveBlock = cursorBlocks[i - 1];
+      let block = cursorBlocks[i];
+      let belowBlock = cursorBlocks[i + 1];
+      if (i == 4) belowBlock = cursorBlocks[6]; // the secret extra block from before
+      if (belowBlock < 11 && belowBlock != AIR && block == AIR && aboveBlock == AIR) {
+        z = 3 - i;
+        break;
+      }
+    }
     if (!isNaN(z)) {
       state.z += z;
       if (moveDirection == LEFT) {

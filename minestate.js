@@ -239,7 +239,7 @@ async function initializePlayer(row, chunk) {
         let query = 'SELECT * FROM players WHERE (room_id = ?) AND (id = ?)';
         con.query(query, [row.room_id, row.id], (err, rows) => {
           if (err){
-            reject({code: 500, error: "Internal server error", source: err});
+            //reject({code: 500, error: "Internal server error", source: err});
           } else {
             resolve(rows[0]);
           }

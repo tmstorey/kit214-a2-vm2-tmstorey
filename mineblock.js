@@ -77,7 +77,7 @@ function room(req, res) {
 function postRoom(req, res) {
   let id = randomId();
   let query = 'INSERT INTO rooms (id, settings, state) VALUES (?, ?, ?)';
-  con.query(query, [id, "{}", "{}"], (err, result) => {
+  con.query(query, [id, "{}", '{"direction": 0}'], (err, result) => {
     if (err) {
       res.status(500).send({ "error": "Error creating room"});
     } else {
