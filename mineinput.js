@@ -141,16 +141,16 @@ async function receiveInput(roomId, playerName, input) {
     return moveCursor(player.id, player.state, 1);
   }
   if (input == "Mine") {
-    return setCursorBlock(roomId, player.state, AIR);
+    return setCursorBlock(roomId, player.id, player.state, AIR);
   }
   if (input == "Cobblestone") {
-    return setCursorBlock(roomId, player.state, COBBLESTONE);
+    return setCursorBlock(roomId, player.id, player.state, COBBLESTONE);
   }
   if (input == "Dirt") {
-    return setCursorBlock(roomId, player.state, DIRT);
+    return setCursorBlock(roomId, player.id, player.state, DIRT);
   }
   if (input == "Obsidian") {
-    return setCursorBlock(roomId, player.state, OBSIDIAN);
+    return setCursorBlock(roomId, player.id, player.state, OBSIDIAN);
   }
   if (input == "Precise mode" || input == "Fast mode") {
     return toggleCrouchMode(player.id, player.state);
@@ -222,7 +222,7 @@ function getCursorBlocks(chunks, playerX, playerY, playerZ, direction) {
   return blocks;
 }
 
-async function setCursorBlock(roomId, playerState, block) {
+async function setCursorBlock(roomId, playerId, playerState, block) {
   let state = JSON.parse(playerState);
   let coords = cursorBlockCoordinates(state.x, state.y, state.z, state.direction)
   let coord = coords[state.cursor];
@@ -230,7 +230,9 @@ async function setCursorBlock(roomId, playerState, block) {
   let chunkY = Math.floor(coord.y / 16);
   let chunks = await getChunks(roomId, chunkX, chunkY);
   let cursorBlocks = getCursorBlocks(chunks, state.x, state.y, state.z, state.direction);
-  if (block != 0 && cursorBlocks[state.cursor] !== 0) return;;
+  if (block != AIR && state.cursor == 5 && cursorBlocks[0] == AIR) { // placing below player
+    coord.z += 1;
+  } else if (block != AIR && cursorBlocks[state.cursor] != AIR) return;
   let decoded = null;
   for (const chunk of chunks) {
     if (chunk.x == chunkX && chunk.y == chunkY) {
@@ -242,6 +244,24 @@ async function setCursorBlock(roomId, playerState, block) {
     let chunkIndex = ((coord.z % 16) * 256) + ((coord.x % 16) * 16) + (coord.y % 16);
     decoded[chunkIndex] = block;
     let encoded = encodeChunk(decoded, chunkX, chunkY);
+    if (state.cursor == 5) { // placing below player
+      if (block == AIR) {
+        state.z -= 1;
+      } else {
+        state.z += 1;
+      }
+      let promise = new Promise((resolve, reject) => {
+        let query = 'UPDATE players SET state = ? WHERE id = ?';
+        con.query(query, [JSON.stringify(state), playerId], (err, result) => {
+          if (err){
+            reject({code: 500, error: "Internal server error", source: err});
+          } else {
+            resolve({code: 201});
+          }
+        });
+      });
+      await promise;
+    }
     return await updateChunk(roomId, encoded);
   }
   return;
