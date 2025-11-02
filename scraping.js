@@ -6,6 +6,7 @@ import { zip } from './util.js';
 //const URL = "https://www.utas.edu.au/about/academic-structure/information-and-communication-technology/industry-aligned-projects/showcase-events/ict-showcase-2025-semester-2/_nocache";
 
 async function scrapeOptions(roomId) {
+  // UTAS blocked my scraper so it doesn't work, so I load a local copy instead
   /*
   let fetchOptions = {
     "headers": {
@@ -20,12 +21,20 @@ async function scrapeOptions(roomId) {
   const $ = cheerio.loadBuffer(buffer);
   let $sections = $("#content1-1381297 section");
   let options = [];
+  let images = [];
   $sections.each((i, elem)=>{
     let text = $(elem).find("h2").text();
     options.push(text);
+    let imageDiv = $(elem).find(".feature-story-promo__image").find("div");
+    let style = imageDiv.attr("style");
+    let match = style.match(/background-image:\surl\('([^\)]*)'\)/);
+    if (match && match[1] && false) { // UTAS also blocks their images being loaded :(
+      images.push(match[1]);
+    } else {
+      images.push(null);
+    }
   });
   let ids = new Array(options.length).fill(roomId);
-  let images = new Array(options.length).fill(null);
   return zip([ids, options, images]).toArray();
 }
 

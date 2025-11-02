@@ -217,6 +217,9 @@ async function state(req, res) {
 
     let state = [];
     let row = 20;
+    let column = 0;
+    let numColumns = Math.ceil((height - 20) / 200);
+    let columnWidth = (width - 200) / numColumns;
 
     let maxVotes = 1;
     for (const id of Object.keys(options)) {
@@ -226,37 +229,38 @@ async function state(req, res) {
     }
 
     for (const option of Object.values(options)) {
-      let votes = (option.votes / maxVotes) * 500;
-      let textOffset = option["iconUrl"] ? 125 : 20;
+      let votes = (option.votes / maxVotes) * (columnWidth - 40);
+      let textOffset = option["iconUrl"] ? 110 : 20;
+      //console.log(option["iconUrl"]);
       let icon = {
         type: "circle",
-        x: 20,
+        x: column + 20,
         y: row,
-        radius: 180,
+        radius: 160,
         image: option["iconUrl"]
       };
       let name = {
         type: "text",
-        x: textOffset,
+        x: column + textOffset,
         y: row,
-        width: 500,
-        height: 90,
-        text: option.text,
+        width: columnWidth - 20 - textOffset,
+        height: 80,
+        text: option.text.replace("â€“", "–"),
         textAlign: "centerLeft",
-        fontSize: 24
+        fontSize: 14
       };
       let bar = {
         type: "box",
-        x: 20,
-        y: row + 120,
+        x: column + 20,
+        y: row + 90,
         width: 20 + votes,
         height: 50,
         color: randomColor(option.text),
       };
       let barText = {
         type: "text",
-        x: 20,
-        y: row + 120,
+        x: column + 20,
+        y: row + 80,
         text: "" + option.votes,
         textAlign: "center",
         textColor: "#000000",
@@ -267,7 +271,11 @@ async function state(req, res) {
       state.push(name);
       state.push(bar);
       state.push(barText);
-      row += 200;
+      row += 150;
+      if (row > (height - 150)) {
+        row = 20;
+        column += columnWidth;
+      }
     }
 
     res.json(state);
