@@ -1,6 +1,10 @@
 
 import dbconn from './dbconn.js';
-import { getRooms, getChunks, nextTick, updateChunk, AIR, COBBLESTONE, DIRT, GRASS, OBSIDIAN, WOOD, LAVA, WATER, LEAVES } from './minestate.js';
+import {
+  getRooms, getChunks, nextTick, updateChunk,
+  AIR, WOOD, COBBLESTONE, IRON, DIAMOND, STONE,
+  DIRT, GRASS, LEAVES, OBSIDIAN, LAVA, WATER 
+} from './minestate.js';
 import { decodeChunk, encodeChunk } from "./minecore/build/release.js";
 
 let con = dbconn("mineblock");
@@ -62,22 +66,48 @@ async function getInput(roomId, playerName) {
       "text": "Dirt",
       "iconUrl": "",
       "key": "1",
-    },
-    {
+    }
+  ];
+  
+  if (playerState.level >= 2) {
+    input.push({
       "text": "Wood",
       "iconUrl": "",
       "key": "2",
-    },
-    {
+    });
+  }
+
+  if (playerState.level >= 3) {
+    input.push({
       "text": "Cobblestone",
       "iconUrl": "",
       "key": "3",
-    },
-    {
-      "text": "Obsidian",
-      "iconUrl": "",
-      "key": "4",
-    },
+    });
+  }
+
+  if (playerState.level >= 4) {
+    input = input.concat([
+      {
+        "text": "Obsidian",
+        "iconUrl": "",
+        "key": "4",
+      },
+      {
+        "text": "Leaves",
+        "iconUrl": "",
+      },
+      {
+        "text": "Lava",
+        "iconUrl": "",
+      },
+      {
+        "text": "Water",
+        "iconUrl": "",
+      }
+    ]);
+  }
+  
+  input = input.concat([
     {
       "text": `${crouchMode} mode`,
       "iconUrl": "",
@@ -100,33 +130,7 @@ async function getInput(roomId, playerName) {
       "text": "Change skin tone",
       "iconUrl": ""
     },
-    {
-      "text": "Leaves",
-      "iconUrl": "",
-    },
-    {
-      "text": "Lava",
-      "iconUrl": "",
-    },
-    {
-      "text": "Water",
-      "iconUrl": "",
-    },
-    /*
-    {
-      "text": "Pickaxe",
-      "iconUrl": ""
-    },
-    {
-      "text": "Sword",
-      "iconUrl": ""
-    },
-    {
-      "text": "Shield",
-      "iconUrl": ""
-    },
-    */
-  ];
+  ]);
   return input;
 }
 
@@ -259,9 +263,24 @@ async function setCursorBlock(roomId, playerId, playerState, block) {
   let chunkY = Math.floor(coord.y / 16);
   let chunks = await getChunks(roomId, chunkX, chunkY);
   let cursorBlocks = getCursorBlocks(chunks, state.x, state.y, state.z, state.direction);
+  let changedBlock = cursorBlocks[state.cursor];
   if (block != AIR && state.cursor == 5 && cursorBlocks[0] == AIR && state.z < 14) { // placing below player
     coord.z += 1;
-  } else if (block != AIR && cursorBlocks[state.cursor] != AIR) return;
+  } else if (block != AIR && changedBlock != AIR) return;
+
+  let allowedBlocks = [
+    [AIR, WOOD, LEAVES, DIRT, GRASS],
+    [AIR, WOOD, LEAVES, DIRT, GRASS],
+    [AIR, WOOD, LEAVES, DIRT, GRASS, STONE, COBBLESTONE, IRON],
+    [AIR, WOOD, LEAVES, DIRT, GRASS, STONE, COBBLESTONE, IRON, DIAMOND],
+    [AIR, WOOD, LEAVES, DIRT, GRASS, STONE, COBBLESTONE, IRON, DIAMOND, OBSIDIAN],
+  ];
+
+  if (!allowedBlocks.contains(changedBlock)) return;
+  if (changedBlock <= DIAMOND && state.level == changedBlock) {
+    state.level += 1;
+  }
+
   let decoded = null;
   for (const chunk of chunks) {
     if (chunk.x == chunkX && chunk.y == chunkY) {
@@ -279,18 +298,18 @@ async function setCursorBlock(roomId, playerId, playerState, block) {
       } else {
         state.z += 1;
       }
-      let promise = new Promise((resolve, reject) => {
-        let query = 'UPDATE players SET state = ? WHERE id = ?';
-        con.query(query, [JSON.stringify(state), playerId], (err, result) => {
-          if (err){
-            reject({code: 500, error: "Internal server error", source: err});
-          } else {
-            resolve({code: 201});
-          }
-        });
-      });
-      await promise;
     }
+    let promise = new Promise((resolve, reject) => {
+      let query = 'UPDATE players SET state = ? WHERE id = ?';
+      con.query(query, [JSON.stringify(state), playerId], (err, result) => {
+        if (err){
+          reject({code: 500, error: "Internal server error", source: err});
+        } else {
+          resolve({code: 201});
+        }
+      });
+    });
+    await promise;
     return await updateChunk(roomId, encoded);
   }
   return;
@@ -336,6 +355,7 @@ async function movePlayer(roomId, playerId, playerState, direction) {
   }
   state.x = Math.max(state.x, 0);
   state.y = Math.max(state.y, 0);
+  state.level = 4;
   let promise = new Promise((resolve, reject) => {
     let query = 'UPDATE players SET state = ? WHERE id = ?';
     con.query(query, [JSON.stringify(state), playerId], (err, result) => {

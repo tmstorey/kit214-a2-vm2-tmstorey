@@ -224,7 +224,7 @@ async function initializePlayer(row, chunk) {
     state["crouch"] = false;
     state["inventory"] = [];
     state["cursor"] = 2;
-    state["level"] = 1;
+    state["level"] = 2;
     state["initialized"] = true;
 
     let land = findLand(chunk);
