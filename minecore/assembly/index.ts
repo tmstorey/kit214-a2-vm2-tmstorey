@@ -297,6 +297,7 @@ export function render(chunks: Array<EncodedChunk>, players: Array<Player>, x: i
   }
 
   let chunkMap = new Map<u64, Uint8Array>();
+  let duplicateMap = new Map<u64, bool>();
   for (let i: i32 = 0; i < chunks.length; i++) {
     let id = chunkId(chunks[i].x, chunks[i].y);
     let chunk = decodeChunk(chunks[i]);
@@ -316,14 +317,21 @@ export function render(chunks: Array<EncodedChunk>, players: Array<Player>, x: i
     }
     chunk = directionalise(chunk, direction);
     chunkMap.set(id, chunk);
+    duplicateMap.set(id, false);
   }
 
   let blocks = new Array<RenderBlock>(0);
 
   for (let i: i32 = 0; i < chunks.length; i++) {
+    let id = chunkId(chunks[i].x, chunks[i].y);
+    let duplicate = duplicateMap.get(id);
+    if (duplicate) {
+      continue;
+    } else {
+      duplicateMap.set(id, true);
+    }
     let cx = chunks[i].x;
     let cy = chunks[i].y;
-    let id = chunkId(chunks[i].x, chunks[i].y);
 
     let b: i32;
     let c: i32;
