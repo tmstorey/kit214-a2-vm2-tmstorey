@@ -1,6 +1,6 @@
 
 import dbconn from './dbconn.js';
-import { getRooms, getChunks, nextTick, updateChunk, AIR, COBBLESTONE, DIRT, OBSIDIAN, WOOD } from './minestate.js';
+import { getRooms, getChunks, nextTick, updateChunk, AIR, COBBLESTONE, DIRT, GRASS, OBSIDIAN, WOOD, LAVA, WATER, LEAVES } from './minestate.js';
 import { decodeChunk, encodeChunk } from "./minecore/build/release.js";
 
 let con = dbconn("mineblock");
@@ -100,6 +100,18 @@ async function getInput(roomId, playerName) {
       "text": "Change skin tone",
       "iconUrl": ""
     },
+    {
+      "text": "Leaves",
+      "iconUrl": "",
+    },
+    {
+      "text": "Lava",
+      "iconUrl": "",
+    },
+    {
+      "text": "Water",
+      "iconUrl": "",
+    },
     /*
     {
       "text": "Pickaxe",
@@ -159,6 +171,15 @@ async function receiveInput(roomId, playerName, input) {
   }
   if (input == "Wood") {
     return setCursorBlock(roomId, player.id, player.state, WOOD);
+  }
+  if (input == "Leaves") {
+    return setCursorBlock(roomId, player.id, player.state, LEAVES);
+  }
+  if (input == "Lava") {
+    return setCursorBlock(roomId, player.id, player.state, LAVA);
+  }
+  if (input == "Water") {
+    return setCursorBlock(roomId, player.id, player.state, WATER);
   }
   if (input == "Precise mode" || input == "Fast mode") {
     return toggleCrouchMode(player.id, player.state);

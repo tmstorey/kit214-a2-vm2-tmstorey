@@ -224,6 +224,7 @@ async function initializePlayer(row, chunk) {
     state["crouch"] = false;
     state["inventory"] = [];
     state["cursor"] = 2;
+    state["level"] = 1;
     state["initialized"] = true;
 
     let land = findLand(chunk);
@@ -415,8 +416,8 @@ function generateChunk(roomId, chunkX, chunkY) {
       let y = ((chunkY * 16) + j) / 24;
       let ijIndex = (i * 16) + j;
       let height = Math.round((noise2D(x, y) + 2) * 4); // 4-12
-      let values = [OBSIDIAN];
-      for (let k = 1; k < 16; k++) {
+      let values = [OBSIDIAN, DIAMOND, IRON];
+      for (let k = 3; k < 16; k++) {
         if (k < (3 * (height / 4))) {
           values.push(STONE);
         } else if (k < height) {
