@@ -191,7 +191,7 @@ async function getOptions(roomId) {
           if (row["image_url"]) {
             icon = row["image_url"];
           }
-          let text = row["option_name"];
+          let text = row["option_name"].replace("â€“", "–");
           options[row["option_id"]] = {"text": text, "iconUrl": icon };
         }
         resolve(options);
