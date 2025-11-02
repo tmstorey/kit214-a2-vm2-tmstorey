@@ -95,14 +95,17 @@ async function getInput(roomId, playerName) {
       {
         "text": "Leaves",
         "iconUrl": "",
+        "key": "5",
       },
       {
         "text": "Lava",
         "iconUrl": "",
+        "key": "6",
       },
       {
         "text": "Water",
         "iconUrl": "",
+        "key": "7",
       }
     ]);
   }
@@ -273,13 +276,14 @@ async function setCursorBlock(roomId, playerId, playerState, block) {
     [AIR, WOOD, LEAVES, DIRT, GRASS],
     [AIR, WOOD, LEAVES, DIRT, GRASS, STONE, COBBLESTONE, IRON],
     [AIR, WOOD, LEAVES, DIRT, GRASS, STONE, COBBLESTONE, IRON, DIAMOND],
-    [AIR, WOOD, LEAVES, DIRT, GRASS, STONE, COBBLESTONE, IRON, DIAMOND, OBSIDIAN],
+    [AIR, WOOD, LEAVES, DIRT, GRASS, STONE, COBBLESTONE, IRON, DIAMOND, LAVA, WATER, OBSIDIAN],
   ];
 
-  if (!allowedBlocks.contains(changedBlock)) return;
+  if (!(allowedBlocks[state.level].includes(changedBlock))) return;
   if (changedBlock <= DIAMOND && state.level == changedBlock) {
     state.level += 1;
   }
+  state.level = Math.max(state.level, 2);
 
   let decoded = null;
   for (const chunk of chunks) {
