@@ -8,6 +8,8 @@ import pluralize from 'pluralize';
 import { clampRgb, formatHex8 } from 'culori';
 import Rand, { PRNG } from 'rand-seed';
 
+const MAX_PLAYERS = 1000;
+
 let con = dbconn("counter");
 
 function game(req, res) {
@@ -16,7 +18,7 @@ function game(req, res) {
     "title": "Hello World",
     "url": process.env.BASE_URL + "counter",
     "tickRate": 1000,
-    "maxPlayers": 1000
+    "maxPlayers": MAX_PLAYERS
   };
   res.json(game);
 };
@@ -105,13 +107,26 @@ function postPlayer(req, res) {
   if (!name) {
     res.status(400).send({ "error": "Player name must be entered"});
   }
-  let query = 'INSERT INTO players (room_id, player_name) VALUES (?, ?)';
-  con.query(query, [req.params.id, name], (err, result) => {
-    if (err) {
-      res.status(500).send({ "error": "Error adding player"});
-    } else {
-      res.status(201).send({ message: `Added player ${name}` });
+  let query = 'SELECT player_name FROM players WHERE room_id = ?';
+  con.query(query, [req.params.id], (err, rows) => {
+    if (rows.length >= MAX_PLAYERS) {
+      res.status(409).send({ "error": `Maximum ${MAX_PLAYERS} players`});
+      return;
     }
+    for (const row of rows) {
+      if (row.player_name == name) {
+        res.status(409).send({ "error": "Player name already in use"});
+        return;
+      }
+    }
+    let query = 'INSERT INTO players (room_id, player_name) VALUES (?, ?)';
+    con.query(query, [req.params.id, name], (err, result) => {
+      if (err) {
+        res.status(500).send({ "error": "Error adding player"});
+      } else {
+        res.status(201).send({ message: `Added player ${name}` });
+      }
+    });
   });
 };
 
