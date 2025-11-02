@@ -15,12 +15,12 @@ const STONE = 5;
 const DIRT = 6;
 const GRASS = 7;
 const LEAVES = 8;
-//const TABLE = 9;
+const TABLE = 9;  //unused
 const OBSIDIAN = 10;
 const LAVA = 11;
-//const LAVA_FLOWING = 12;
+const LAVA_FLOWING = 12;  //unused
 const WATER = 13;
-//const WATER_FLOWING = 14;
+const WATER_FLOWING = 14; //unused
 const PLAYER = 15;
 
 const BLOCK_WIDTH = 120;
@@ -297,12 +297,47 @@ function renderPlayer(block, player, xOffset, yOffset, roomDirection) {
   let state = JSON.parse(player.state);
 
   let skin = state.skin;
-  let directionIndex = (state.direction + roomDirection) % 4
+  let directionIndex = ((state.direction + roomDirection) + 4) % 4;
   let direction = directions[directionIndex];
   let hairstyle = state.hairstyle;
   let colour = colours[state.colour];
   let dimension = (directionIndex % 2) ? "b" : "c";
   let crouch = state.crouch;
+
+  let cursorX = block.x;
+  let cursorY = block.y;
+  if (state.cursor == 0) {
+    cursorY -= 144;
+  } else if (state.cursor == 5) {
+    cursorY += 72; 
+  } else {
+    cursorY -= 144;
+    if (directionIndex == 0) { //se
+      cursorX += 48;
+      cursorY += 48;
+    } else if (directionIndex == 1) { //sw
+      cursorX -= 72;
+      cursorY += 36;
+    } else if (directionIndex == 2) { //nw
+      cursorX -= 48;
+      cursorY -= 48;
+    } else { //ne
+      cursorX += 72;
+      cursorY -= 36;
+    }
+    for (let i = 1; i < state.cursor; i++) {
+      cursorY += 72;
+    }
+  }
+  let cursorBox = {
+    type: "box",
+    x: cursorX + xOffset,
+    y: cursorY + yOffset,
+    width: BLOCK_WIDTH,
+    height: BLOCK_HEIGHT,
+    image: `${STATIC}/cursor.png`
+  };
+  blocks.push(cursorBox);
 
   if (crouch) {
     if (direction == "sw") {
@@ -346,6 +381,20 @@ function renderPlayer(block, player, xOffset, yOffset, roomDirection) {
   if (direction[0] == "s") {
     blocks.push({image: `${STATIC}/player/eyes/${dimension}.png`, ...box});
   }
+  
+  const hexColours = ["#452100", "#00b5a0", "#012501", "#d0481b", "#d41c5e", "#5a0a9c", ];
+  let text = {
+    type: "text",
+    x: block.x + xOffset - 6,
+    y: block.y + yOffset - 48,
+    width: BLOCK_WIDTH,
+    height: 20,
+    textColor: hexColours[state.colour],
+    fontSize: 16,
+    textAlign: "center",
+    text: player.player_name,
+  };
+  blocks.push(text);
 
   return blocks;
 }
@@ -467,57 +516,6 @@ async function minestate(roomId, screen_width, screen_height, dark = false) {
         ) state.push(box);
       }
     }
-    for (const cursor of cursors) {
-      let playerState = JSON.parse(cursor.player.state);
-      let x = cursor.block.x;
-      let y = cursor.block.y;
-      if (playerState.cursor == 0) {
-        y -= 144;
-      } else if (playerState.cursor == 5) {
-        y += 72; 
-      } else {
-        y -= 144;
-        let direction = ((playerState.direction + data.direction) + 4) % 4;
-        if (direction == 0) { //se
-          x += 48;
-          y += 48;
-        } else if (direction == 1) { //sw
-          x -= 72;
-          y += 36;
-        } else if (direction == 2) { //nw
-          x -= 48;
-          y -= 48;
-        } else { //ne
-          x += 72;
-          y -= 36;
-        }
-        for (let i = 1; i < playerState.cursor; i++) {
-          y += 72;
-        }
-      }
-      let box = {
-        type: "box",
-        x: x + xOffset,
-        y: y + yOffset,
-        width: BLOCK_WIDTH,
-        height: BLOCK_HEIGHT,
-        image: `${STATIC}/cursor.png`
-      };
-      const colours = ["#452100", "#00b5a0", "#012501", "#d0481b", "#d41c5e", "#5a0a9c", ];
-      let text = {
-        type: "text",
-        x: cursor.block.x + xOffset - 6,
-        y: cursor.block.y + yOffset - 48,
-        width: BLOCK_WIDTH,
-        height: 20,
-        textColor: colours[playerState.colour],
-        fontSize: 16,
-        textAlign: "center",
-        text: cursor.player.player_name,
-      };
-      state.push(text);
-      state.push(box);
-    }
     screenIndex += 1;
   }
   if (screens.length >= 2) {
@@ -535,6 +533,8 @@ async function minestate(roomId, screen_width, screen_height, dark = false) {
 }
 
 export {
-  minestate, nextTick, getRooms, TICK_RATE,
+  minestate, nextTick, getRooms, getChunks, updateChunk, TICK_RATE,
+  AIR, WOOD, COBBLESTONE, IRON, DIAMOND, STONE, DIRT, GRASS,
+  LEAVES, TABLE, OBSIDIAN, LAVA, LAVA_FLOWING, WATER, WATER_FLOWING, PLAYER, 
   XPOS_YPOS, YPOS_XNEG, XNEG_YNEG, YNEG_XPOS
 };

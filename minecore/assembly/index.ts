@@ -96,7 +96,7 @@ function encodeBlock(array: Uint8Array): u16 {
   return block;
 }
 
-function decodeChunk(eChunk: EncodedChunk): Uint8Array {
+export function decodeChunk(eChunk: EncodedChunk): Uint8Array {
   let chunk = eChunk.chunk;
   let block = decodeBlock(chunk[0]);
   let blockType = block[3];
