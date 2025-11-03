@@ -83,7 +83,7 @@ Run npm asbuild in minecore to build the AssemblyScript.
 minestate.js handles rendering state and when a tick occurs. All calls to minestate rely on the same tick, so as not to duplicate work.
 minestate then uses the data from minecore to construct the indiviual list of boxes sent to the frontend, culling any outside the viewport.
 
-mineinput.js handles player input, updateing the player state and sometimes chunk data.
+mineinput.js handles player input, updating the player state and sometimes chunk data.
 
 mineblock.js handles the boilerplate for interacting with the frontend.
 
