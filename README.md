@@ -5,6 +5,8 @@ Handles the 3 Game Services
 ## Configuration
 * SSL certificate (as in tut 4)
 * pm2
+* Node 22 rather than 20
+* AssemblyScript
 * ecosystem.config.js file:
 ```javascript
 const apps = [{
@@ -72,3 +74,19 @@ mineblock:
     y
     chunk
 ```
+
+## Mineblock description
+The core, math-y functions are in minecore/assembly/index.ts. This includes decompressing the chunks, changing their direction, 
+culling hidden blocks and returning the array of blocks. Culling uses the bitmask algorithm from [here](https://www.youtube.com/watch?v=qnGoGq7DWMc).
+Run npm asbuild to build the AssemblyScript.
+
+minestate.js handles rendering state and when a tick occurs. All calls to minestate rely on the same tick, so as not to duplicate work.
+minestate then uses the data from minecore to construct the indiviual list of boxes sent to the frontend, culling any outside the viewport.
+
+mineinput.js handles player input, updataing the player state and sometimes chunk data.
+
+mineblock.js handles the boilerplate for interacting with the frontend.
+
+Chunks are 16x16x16. They are stored compressed, by storing coordinates in the first three 4-bit sections of a Uint16 and the block type in the last, 
+then skipping any blocks of the same type. They are decompressed into flat Uint8Arrays of length 4096.
+
