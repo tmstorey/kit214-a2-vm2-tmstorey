@@ -280,7 +280,7 @@ async function setCursorBlock(roomId, playerId, playerState, block) {
   ];
 
   if (!(allowedBlocks[state.level].includes(changedBlock))) return;
-  if (changedBlock <= DIAMOND && state.level == changedBlock) {
+  if (changedBlock <= DIAMOND && state.level == changedBlock - 1) {
     state.level += 1;
   }
   state.level = Math.max(state.level, 2);
