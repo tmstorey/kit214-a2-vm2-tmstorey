@@ -161,7 +161,8 @@ async function state(req, res) {
   let roomId = req.params.id;
   let screen_width = parseInt(req.query.width);
   let screen_height = parseInt(req.query.height);
-  let state = await minestate(roomId, screen_width, screen_height);
+  let dark = req.query.theme == "dark";
+  let state = await minestate(roomId, screen_width, screen_height, dark);
   res.json(state);
 };
 
